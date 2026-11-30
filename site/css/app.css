@@ -833,3 +833,22 @@ body[data-mode=day] .totop{background:linear-gradient(135deg,#6a3f22,#2a170b);co
 .luckc .done{background:#2f4d1a;color:#f3f9ea;border-radius:12px;padding:8px 12px;margin:8px 0;text-align:center}
 .luckc ul{margin:8px 0 0;padding-left:18px;font-size:14px}
 .oc .bonus{background:#eef7e3;border-radius:10px;padding:6px 10px;font-size:13px;margin-top:6px}
+
+/* ---- "jonli" product photos: slow breathing zoom, light sweep over glossy surfaces, steam over brûlée ---- */
+.ph.live{position:relative;overflow:hidden}
+.ph.live img{animation:phBreath 11s ease-in-out infinite alternate;transform-origin:50% 60%;will-change:transform}
+.card:nth-child(2n) .ph.live img{animation-duration:13s;animation-delay:-4s}
+.card:nth-child(3n) .ph.live img{animation-duration:9s;animation-delay:-7s}
+@keyframes phBreath{0%{transform:scale(1.02) translate(0,0)}50%{transform:scale(1.07) translate(-1%,-.6%)}100%{transform:scale(1.04) translate(1%,.4%)}}
+.ph.live .glint{position:absolute;inset:-20% -60%;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,245,220,.0) 45%,rgba(255,245,220,.28) 50%,rgba(255,245,220,0) 55%,transparent 58%);mix-blend-mode:soft-light;transform:translateX(-60%);animation:phGlint 7s ease-in-out infinite}
+.card:nth-child(2n) .ph.live .glint{animation-delay:-2.3s}.card:nth-child(3n) .ph.live .glint{animation-delay:-4.6s}
+@keyframes phGlint{0%,55%{transform:translateX(-60%)}85%,100%{transform:translateX(60%)}}
+.ph.live[data-cat=lava] img{filter:saturate(1.08) contrast(1.04)}
+.ph.live[data-cat=lava] .glint{background:radial-gradient(ellipse 18% 10% at 50% 62%,rgba(255,255,255,.35),transparent 70%),linear-gradient(105deg,transparent 44%,rgba(255,240,220,.3) 50%,transparent 56%);animation:phGlint 6s ease-in-out infinite,lavaPulse 3.2s ease-in-out infinite}
+@keyframes lavaPulse{0%,100%{opacity:.75}50%{opacity:1}}
+.ph.live .steam{position:absolute;left:46%;bottom:38%;width:46px;height:120px;pointer-events:none;background:radial-gradient(ellipse at 50% 80%,rgba(255,255,255,.35),transparent 65%);filter:blur(10px);opacity:0;animation:steamUp 5.5s ease-in infinite}
+.ph.live .steam.s2{left:54%;animation-delay:-2.7s;width:36px}
+@keyframes steamUp{0%{transform:translateY(20px) scaleX(.8);opacity:0}25%{opacity:.7}100%{transform:translateY(-110px) scaleX(1.6) skewX(10deg);opacity:0}}
+.card:hover .ph.live img{animation-play-state:paused;transform:scale(1.09)}
+@media (prefers-reduced-motion:reduce){.ph.live img,.ph.live .glint,.ph.live .steam{animation:none}}
+html.lite .ph.live img,html.lite .ph.live .glint,html.lite .ph.live .steam{animation:none}

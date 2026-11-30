@@ -77,7 +77,7 @@
     mt.setAttribute('aria-label', t('menu_title'));
     var ci = 0; mt.innerHTML = t('menu_title').split(' ').map(function (w) { return '<span style="white-space:nowrap;display:inline-block">' + w.split('').map(function (c) { return '<span class="ch" style="--i:' + (ci++) + '">' + esc(c) + '</span>'; }).join('') + '</span>'; }).join(' ');
     if (soft) mt.classList.add('in');
-    var f = [['all', 'f_all'], ['shok', 'f_shok'], ['choy', 'f_choy'], ['boks', 'f_boks'], ['zefir', 'f_zefir'], ['fav', 'f_fav']];
+    var f = [['all', 'f_all'], ['shok', 'f_shok'], ['choy', 'f_choy'], ['boks', 'f_boks'], ['lava', 'f_lava'], ['brule', 'f_brule'], ['zefir', 'f_zefir'], ['fav', 'f_fav']];
     $('#filters').innerHTML = f.map(function (x) { return '<button type="button" class="chip' + (S.filter === x[0] ? ' on' : '') + '" data-f="' + x[0] + '">' + t(x[1]) + (x[0] === 'fav' ? ' ♥' : '') + '</button>'; }).join('');
   }
 
@@ -112,7 +112,7 @@
     var leftTxt = p.dropAt && !locked ? t('drop_live', left) : t('left_today', left);
     return '<article class="card' + (keep ? ' in' : '') + (locked ? ' locked' : '') + '" style="--i:' + i + '" data-id="' + p.id + '">' + tag +
       '<button type="button" class="fav' + (favs.indexOf(p.id) >= 0 ? ' on' : '') + '" data-fav="' + p.id + '" aria-label="' + t('fav_add') + '">' + M.heart + '</button>' +
-      '<div class="ph"><img src="' + esc(p.img) + '" alt="' + esc(tl(p.name)) + '" loading="lazy">' +
+      '<div class="ph live" data-cat="' + p.cat + '"><img src="' + esc(p.img) + '" alt="' + esc(tl(p.name)) + '" loading="lazy"><i class="glint"></i>' + (p.cat === 'brule' ? '<i class="steam"></i><i class="steam s2"></i>' : '') +
       (locked ? '<div class="lockbox"><div>' + t('drop_in') + '<b data-drop="' + p.dropAt + '">' + M.dur(p.dropAt - now) + '</b></div></div>' : '') + '</div>' +
       '<div class="info"><h3>' + esc(tl(p.name)) + '</h3><p class="s">' + esc(tl(p.sub)) + '</p>' +
       '<p class="price corm" data-v="' + p.dealPrice + '">' + (keep ? som(p.dealPrice) : '0 ' + t('som')) + (p.deal ? '<span class="oldp">' + M.fmt(p.price) + '</span>' : '') + '</p>' +

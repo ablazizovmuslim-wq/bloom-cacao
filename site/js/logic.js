@@ -19,6 +19,18 @@
 
   function L(uz, ru, en) { return { uz: uz, ru: ru, en: en }; }
 
+  var NEWP = [
+        ['lv0', 'lava', 25000, 'img/lava0.jpg', ['Qora shokolad va malina', 'Тёмный шоколад и малина', 'Dark chocolate & raspberry'], ['Ichi oqadigan bon-bon · 1 dona', 'Бон-бон с жидкой начинкой · 1 шт', 'Lava bonbon · 1 pc']],
+        ['lv1', 'lava', 27000, 'img/lava1.jpg', ['Malina va qalampir (oq shokolad)', 'Малина и перчик (белый шоколад)', 'Raspberry & chili (white chocolate)'], ['Shirin va sal achchiq · 1 dona', 'Сладко-пикантный · 1 шт', 'Sweet & spicy · 1 pc']],
+        ['lv3', 'lava', 27000, 'img/lava3.jpg', ['Mango va rayhon', 'Манго и базилик', 'Mango & basil'], ['Sut shokoladi · 1 dona', 'Молочный шоколад · 1 шт', 'Milk chocolate · 1 pc']],
+        ['lv4', 'lava', 30000, 'img/lava4.jpg', ['Zafar va bodom karameli', 'Шафран и миндальная карамель', 'Saffron & almond caramel'], ['Oltin bargli · 1 dona', 'С сусальным золотом · 1 шт', 'With gold leaf · 1 pc']],
+        ['lv5', 'lava', 27000, 'img/lava5.jpg', ['Qora smorodina va qahva', 'Чёрная смородина и кофе', 'Blackcurrant & coffee'], ['Qora shokolad · 1 dona', 'Тёмный шоколад · 1 шт', 'Dark chocolate · 1 pc']],
+        ['kb1', 'brule', 45000, 'img/brule1.jpg', ['Limonli krem-brule', 'Крем-брюле в лимоне', 'Lemon crème brûlée'], ['Limon poʻstida, karamel qobiq', 'В половинке лимона', 'Served in a lemon']],
+        ['kb2', 'brule', 49000, 'img/brule2.jpg', ['Yoqut anor', 'Рубиновый гранат', 'Ruby pomegranate'], ['Anor poʻstida krem-brule', 'Крем-брюле в гранате', 'Crème brûlée in pomegranate']],
+        ['kb3', 'brule', 55000, 'img/brule3.jpg', ['Tropik marakuyya', 'Тропическая маракуйя', 'Tropical passion fruit'], ['Marakuyya poʻstida', 'В маракуйе', 'Served in passion fruit']],
+        ['kb4', 'brule', 69000, 'img/brule4.jpg', ['Oltin ananas', 'Золотой ананас', 'Golden pineapple'], ['Yarim ananasda · 2 kishilik', 'В половинке ананаса · на двоих', 'Half pineapple · for two']],
+        ['kb5', 'brule', 49000, 'img/brule5.jpg', ['Kuzgi qovoqcha', 'Осенняя тыковка', 'Autumn pumpkin'], ['Kichik qovoqda, dolchin bilan', 'В тыковке, с корицей', 'In a mini pumpkin, with cinnamon']]
+  ];
   function seed() {
     var fees = {}; DISTRICTS.forEach(function (d) { fees[d] = d === 'andijon_sh' ? 15000 : 30000; });
     return {
@@ -124,9 +136,9 @@
       products: [
         P('p1', 'shok', 185000, 30, 'img/p1.jpg', ['Premium bon-bonlar toʻplami', 'Премиум набор бон-бонов', 'Premium bonbon set'], ['12 dona', '12 шт', '12 pcs']),
         P('p5', 'boks', 250000, 20, 'img/p5.jpg', ['Shokolad va gulli choy boks', 'Бокс: шоколад и цветочный чай', 'Chocolate & flower tea box'], ['Mini toʻplam', 'Мини-набор', 'Mini set'])
-      ],
+      ].concat(NEWP.map(function (x) { return P(x[0], x[1], x[2], 20, x[3], x[4], x[5]); })),
       users: [], orders: [], txs: [], topups: [], reviews: [], promos: [], leads: [], chats: [],
-      classes: [], bookings: [], wishlists: [], notify: [], luckCodes: [], mig: 4
+      classes: [], bookings: [], wishlists: [], notify: [], luckCodes: [], mig: 5
     };
     function P(id, cat, price, total, img, n, s) {
       return { id: id, cat: cat, price: price, total: total, left: total, img: img, active: true, holiday: '', dropAt: 0,
@@ -772,7 +784,7 @@
     'admin.product': function (db, b, ctx) {
       needAdmin(ctx);
       var ex = b.id && db.products.find(function (x) { return x.id === b.id; }), wasLeft = ex ? ex.left : 0;
-      var clean = { id: ex ? ex.id : 'p' + ctx.now.toString(36), cat: ['shok', 'choy', 'boks', 'zefir'].indexOf(b.cat) >= 0 ? b.cat : 'shok',
+      var clean = { id: ex ? ex.id : 'p' + ctx.now.toString(36), cat: ['shok', 'choy', 'boks', 'zefir', 'lava', 'brule'].indexOf(b.cat) >= 0 ? b.cat : 'shok',
         price: Math.max(0, int(b.price)), total: Math.max(0, int(b.total)), img: str(b.img || (ex && ex.img) || 'img/p1.jpg', 2000000),
         active: b.active !== false, name: L3(b.name, 120), sub: L3(b.sub, 120), holiday: str(b.holiday, 20), dropAt: Math.max(0, int(b.dropAt)) };
       clean.left = ex ? Math.max(0, Math.min(ex.left + (clean.total - ex.total), clean.total)) : clean.total;
@@ -886,6 +898,10 @@
     db.products = db.products.filter(function (p) { return !(['p2', 'p3', 'p4'].indexOf(p.id) >= 0 && p.img === 'img/' + p.id + '.jpg'); });
     (db.orders || []).forEach(function (o) { if (!o.pass) o.pass = code('') + code(''); if (!o.photos) o.photos = []; });
     if (!db.luckCodes) db.luckCodes = [];
+    if ((db.mig || 0) < 5) NEWP.forEach(function (x) {
+      if (db.products.some(function (p) { return p.id === x[0]; })) return;
+      db.products.push({ id: x[0], cat: x[1], price: x[2], total: 20, left: 20, img: x[3], active: true, holiday: '', dropAt: 0, name: L(x[4][0], x[4][1], x[4][2]), sub: L(x[5][0], x[5][1], x[5][2]) });
+    });
     (db.settings.kits || []).forEach(function (k) {
       if (k.id === 'kino' && /Kino kechasi/.test(k.name.uz)) { k.name = sd.kits[1].name; }
       if (k.id === 'bonbon' && k.price === 220000) k.price = 149000;
@@ -893,7 +909,7 @@
     });
   }
   function handle(db, route, body, ctx) {
-    if ((db.mig || 0) < 4) { migrate(db); db.mig = 4; }
+    if ((db.mig || 0) < 5) { migrate(db); db.mig = 5; }
     ctx.now = ctx.now || Date.now();
     ctx.rnd = ctx.rnd || Math.random;
     ctx.events = ctx.events || [];
