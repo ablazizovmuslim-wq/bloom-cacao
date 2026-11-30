@@ -852,3 +852,6 @@ body[data-mode=day] .totop{background:linear-gradient(135deg,#6a3f22,#2a170b);co
 .card:hover .ph.live img{animation-play-state:paused;transform:scale(1.09)}
 @media (prefers-reduced-motion:reduce){.ph.live img,.ph.live .glint,.ph.live .steam{animation:none}}
 html.lite .ph.live img,html.lite .ph.live .glint,html.lite .ph.live .steam{animation:none}
+
+/* realistic look: no cartoon ingredients flying around (gold dust + drips stay) */
+.fall{display:none!important}
