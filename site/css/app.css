@@ -829,8 +829,9 @@ body[data-mode=day] .totop{background:linear-gradient(135deg,#6a3f22,#2a170b);co
 .luckc .slot.on{border-style:solid;border-color:#6f9c45;color:#2f4d1a;background:#eef7e3}
 .luckc .slot.on i{filter:none;opacity:1}
 .luckc .lrow{display:flex;gap:8px}
-.luckc .lrow input{flex:1;min-height:44px;border:1px solid #cfae73;border-radius:12px;padding:0 12px;background:#fffaf0;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.luckc .lrow input{flex:1;min-height:44px;border:1px solid #cfae73;border-radius:12px;padding:0 12px;background:#fffaf0;color:#3b2414;-webkit-text-fill-color:#3b2414;caret-color:#3b2414;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
 .luckc .done{background:#2f4d1a;color:#f3f9ea;border-radius:12px;padding:8px 12px;margin:8px 0;text-align:center}
+.luckc .lrow input::placeholder{color:#a08a74;-webkit-text-fill-color:#a08a74;text-transform:none;letter-spacing:0;font-weight:400}
 .luckc ul{margin:8px 0 0;padding-left:18px;font-size:14px}
 .oc .bonus{background:#eef7e3;border-radius:10px;padding:6px 10px;font-size:13px;margin-top:6px}
 

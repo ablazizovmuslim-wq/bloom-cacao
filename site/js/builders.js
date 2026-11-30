@@ -369,7 +369,7 @@
         while (sel.length < k.cups) sel.push(s.cupItems[sel.length % s.cupItems.length].id);
         var price = M.linePrice({ type: 'kit', kit: k.id, cups: sel });
         var dear = kitDear[k.id] !== false;
-        return '<article class="kit rv"><div class="kph"><img src="' + esc(k.img) + '" alt="' + esc(tl(k.name)) + '" loading="lazy"><span class="kshine"></span>' + (dear ? '<span class="kdear serif">💝 ' + t('kit_dear_lid') + '</span>' : '') + '</div>' +
+        return '<article class="kit rv"><div class="kph"><img src="' + esc(k.img) + '" alt="' + esc(tl(k.name)) + '" loading="lazy"><span class="kshine"></span></div>' +
           '<div class="kin"><h3 class="serif">' + esc(tl(k.name)) + '</h3><p class="hint">' + esc(tl(k.items)) + '</p>' +
           sel.map(function (cid, i) {
             var it = M.findIn(s.cupItems, cid) || s.cupItems[0];
