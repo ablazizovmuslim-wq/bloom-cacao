@@ -129,7 +129,7 @@
         ],
         holidayPromo: { code: 'BAYRAM10', percent: 10, daysBefore: 14, on: true },
         deliveryFees: fees,
-        cardNumber: '', cardOwner: '', phone: '', address: '', instagram: '', telegram: '', channel: '', stickers: '',
+        cardNumber: '', cardOwner: '', phone: '+998 77 422 47 47', address: '', instagram: 'bloomcacao.uz', telegram: 'bloomcacao_uz_bot', channel: '', stickers: '',
         season: 'auto',
         faq: []
       },
@@ -138,7 +138,7 @@
         P('p5', 'boks', 250000, 20, 'img/p5.jpg', ['Shokolad va gulli choy boks', 'Бокс: шоколад и цветочный чай', 'Chocolate & flower tea box'], ['Mini toʻplam', 'Мини-набор', 'Mini set'])
       ].concat(NEWP.map(function (x) { return P(x[0], x[1], x[2], 20, x[3], x[4], x[5]); })),
       users: [], orders: [], txs: [], topups: [], reviews: [], promos: [], leads: [], chats: [],
-      classes: [], bookings: [], wishlists: [], notify: [], luckCodes: [], mig: 5
+      classes: [], bookings: [], wishlists: [], notify: [], luckCodes: [], mig: 6
     };
     function P(id, cat, price, total, img, n, s) {
       return { id: id, cat: cat, price: price, total: total, left: total, img: img, active: true, holiday: '', dropAt: 0,
@@ -898,6 +898,11 @@
     db.products = db.products.filter(function (p) { return !(['p2', 'p3', 'p4'].indexOf(p.id) >= 0 && p.img === 'img/' + p.id + '.jpg'); });
     (db.orders || []).forEach(function (o) { if (!o.pass) o.pass = code('') + code(''); if (!o.photos) o.photos = []; });
     if (!db.luckCodes) db.luckCodes = [];
+    if ((db.mig || 0) < 6) {
+      if (!db.settings.instagram) db.settings.instagram = 'bloomcacao.uz';
+      if (!db.settings.phone) db.settings.phone = '+998 77 422 47 47';
+      if (!db.settings.telegram) db.settings.telegram = 'bloomcacao_uz_bot';
+    }
     if ((db.mig || 0) < 5) NEWP.forEach(function (x) {
       if (db.products.some(function (p) { return p.id === x[0]; })) return;
       db.products.push({ id: x[0], cat: x[1], price: x[2], total: 20, left: 20, img: x[3], active: true, holiday: '', dropAt: 0, name: L(x[4][0], x[4][1], x[4][2]), sub: L(x[5][0], x[5][1], x[5][2]) });
@@ -909,7 +914,7 @@
     });
   }
   function handle(db, route, body, ctx) {
-    if ((db.mig || 0) < 5) { migrate(db); db.mig = 5; }
+    if ((db.mig || 0) < 6) { migrate(db); db.mig = 6; }
     ctx.now = ctx.now || Date.now();
     ctx.rnd = ctx.rnd || Math.random;
     ctx.events = ctx.events || [];
