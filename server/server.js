@@ -494,10 +494,12 @@ function readBody(req, limit) {
   });
 }
 const hits = new Map();
-function limited(ip, key, max) {
-  const k = ip + ':' + key, now = Date.now(), arr = (hits.get(k) || []).filter((t) => now - t < 60000);
+function limited(ip, key, max, windowMs) {
+  const win = windowMs || 60000, k = ip + ':' + key, now = Date.now(), arr = (hits.get(k) || []).filter((t) => now - t < win);
   arr.push(now); hits.set(k, arr); return arr.length > max;
 }
+// forget old entries every 10 minutes (keeps memory small under a flood of requests)
+setInterval(() => { const now = Date.now(); for (const [k, arr] of hits) if (!arr.length || now - arr[arr.length - 1] > 3600000) hits.delete(k); }, 600000).unref();
 function serveFile(res, file, cache) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
@@ -506,10 +508,35 @@ function serveFile(res, file, cache) {
   });
 }
 
+// Security headers for every response. frame-ancestors lets the shop still open as a Telegram Mini App (web.telegram.org).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://telegram.org",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self'",
+  "frame-src https://oauth.telegram.org",
+  "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'"
+].join('; ');
+function secure(res) {
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), payment=(), microphone=(self)');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+}
+
 const server = http.createServer(async (req, res) => {
+  secure(res);
   let url, p;
   try { url = new URL(req.url, 'http://x'); p = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end('bad request'); }
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
   try {
     if (p === '/healthz') return send(res, 200, { ok: true });
     if (p.startsWith('/tg/') && req.method === 'POST') {
@@ -533,7 +560,7 @@ const server = http.createServer(async (req, res) => {
         save(); return send(res, 200, { data: { token: sign({ u: u.id, exp: Date.now() + 90 * 864e5 }) } });
       }
       if (route === 'admin/login') {
-        if (limited(ip, 'alogin', 8)) return send(res, 429, { error: 'slow_down' });
+        if (limited(ip, 'alogin', 5, 900000) || limited('all', 'alogin', 30, 900000)) return send(res, 429, { error: 'slow_down' });
         const a = Buffer.from(String(body.password || ''));
         const ok = ADMIN_PASSWORDS.some((pw) => { const b = Buffer.from(pw); return a.length === b.length && crypto.timingSafeEqual(a, b); });
         if (!ok) return send(res, 401, { error: 'bad_password' });

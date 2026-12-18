@@ -332,8 +332,9 @@
       '<label>Narx<input name="price" type="number" value="' + p.price + '"></label><label>Kunlik miqdor<input name="total" type="number" value="' + p.total + '"></label><label>Bugun qoldi<input name="left" type="number" value="' + (p.left != null ? p.left : '') + '"></label>' +
       '<label>Kolleksiya<select name="holiday">' + hol + '</select></label><label>Cheklangan chiqish (drop) vaqti<input name="drop" type="datetime-local" value="' + drop + '"></label>' +
       '<label>Rasm<input name="img" type="file" accept="image/*"></label><label>Koʻrinadi<select name="active"><option value="1"' + (p.active ? ' selected' : '') + '>Ha</option><option value="0"' + (p.active ? '' : ' selected') + '>Yoʻq</option></select></label></div>' +
-      '<div class="row" style="margin-top:10px"><img id="pimg" class="thumb" src="' + esc(p.img) + '" alt=""><div><button class="btn pri">Saqlash</button> <button type="button" class="btn" onclick="this.closest(\'form\').remove()">Bekor</button></div></div></form>';
+      '<div class="row" style="margin-top:10px"><img id="pimg" class="thumb" src="' + esc(p.img) + '" alt=""><div><button class="btn pri">Saqlash</button> <button type="button" class="btn" data-cancel>Bekor</button></div></div></form>';
     var f = document.getElementById('prodF');
+    f.querySelector('[data-cancel]').onclick = function () { f.remove(); };
     f.img.onchange = function () {
       var file = this.files[0]; if (!file) return;
       var fr = new FileReader(); fr.onload = function () { var img = new Image(); img.onload = function () { var k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); pendingImg = c.toDataURL('image/jpeg', .88); document.getElementById('pimg').src = pendingImg; }; img.src = fr.result; }; fr.readAsDataURL(file);

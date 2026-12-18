@@ -22,6 +22,7 @@
   /* ---------------- reviews ---------------- */
   M.renderReviews = function () {
     var r = S.cat.reviews || [];
+    document.body.classList.toggle('no-reviews', !r.length); // hide the empty section until the first review
     $('#reviewsApp').innerHTML = '<div style="text-align:center"><h2 class="h2 serif gold rv">' + t('reviews_title') + '</h2></div>' +
       (r.length ? '<div class="rlist">' + r.map(function (x) {
         return '<div class="rcard rv">' + (x.photo ? '<img src="' + esc(x.photo) + '" alt="" loading="lazy">' : '') + '<div class="stars5" aria-label="' + x.stars + '/5">' + '★★★★★'.slice(0, x.stars) + '<span style="opacity:.25">' + '★★★★★'.slice(x.stars) + '</span></div>' +
@@ -48,6 +49,7 @@
   /* ---------------- workshops ---------------- */
   M.renderClasses = function () {
     var cl = S.cat.classes || [];
+    document.body.classList.toggle('no-classes', !cl.length); // hide the empty section until a workshop is added
     $('#classesApp').innerHTML = '<div style="text-align:center"><h2 class="h2 serif rv">' + t('cls_title') + '</h2><p class="lead2 corm rv">' + t('cls_lead') + '</p></div>' +
       (cl.length ? '<div class="clist">' + cl.map(function (c) {
         var d = new Date(c.date + 'T00:00:00'), left = c.seats - c.booked;

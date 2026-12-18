@@ -856,3 +856,12 @@ html.lite .ph.live img,html.lite .ph.live .glint,html.lite .ph.live .steam{anima
 
 /* realistic look: no cartoon ingredients flying around (gold dust + drips stay) */
 .fall{display:none!important}
+
+/* === FIX: "Yana" dropdown stayed see-through over product photos and its text was unreadable in day mode === */
+.top .morelist{z-index:60;background:#1c0e08!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.top .morelist a{color:#ead398!important}
+body[data-mode=day] .top .morelist{background:#fbf6ea!important;border-color:rgba(160,120,60,.35)}
+body[data-mode=day] .top .morelist a{color:#6b4628!important}
+body[data-mode=day] .top .morelist a:hover{background:rgba(160,120,60,.12)}
+/* === FIX: empty sections (no reviews / no workshops yet) and their menu links stay hidden === */
+body.no-reviews #sharhlar,body.no-reviews a[href="#sharhlar"],body.no-classes #master,body.no-classes a[href="#master"]{display:none!important}
