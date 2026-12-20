@@ -406,7 +406,8 @@ body[data-mode=day] .rcard p{color:#5e4329}
 .route .pin{position:absolute;top:10px;right:10px;width:24px;animation:pinb 1s ease-in-out infinite alternate}
 @keyframes pinb{to{transform:translateY(-4px)}}
 .dates{display:flex;flex-wrap:wrap;gap:8px}
-.envelope{position:relative;height:120px;perspective:600px}
+.envelope{position:relative;height:120px;perspective:600px;margin-top:84px;transition:margin-top .8s ease}
+.envelope.sealed{margin-top:12px}
 .envelope .env{position:absolute;inset:0;border-radius:10px;background:linear-gradient(180deg,#f6ead0,#eddcb8);box-shadow:0 10px 20px rgba(90,60,25,.2)}
 .envelope .flap{position:absolute;left:0;right:0;top:0;height:60%;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(180deg,#e8d3a8,#dcc08a);transform-origin:top;transform:rotateX(180deg);transition:transform .8s ease;z-index:3}
 .envelope.sealed .flap{transform:none}
