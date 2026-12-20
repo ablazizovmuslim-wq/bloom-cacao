@@ -779,6 +779,50 @@ function iconScene(key) {
     sw.rotation.x = Math.PI / 2 - 0.5; sw.position.y = 0.32; g.add(sw);
     cam.position.set(0, 1.0, 3.6); cam.lookAt(0, 0, 0);
     s.userData.tick = t => { g.rotation.y = t * 0.9; g.position.y = Math.sin(t * 2) * 0.05; };
+  } else if (kind === 'stk') {   // Telegram stickers, alive
+    const g = new T.Group(); s.add(g); const n = +a;
+    const black = new T.MeshStandardMaterial({ color: 0x2b1a0b, roughness: 0.3 }), blush = new T.MeshBasicMaterial({ color: 0xff8fae, transparent: true, opacity: 0.8 });
+    const face = (parent, y, z, sc) => { const eyes = [-1, 1].map(k => { const e = new T.Mesh(new T.SphereGeometry(0.07 * sc, 16, 12), black); e.position.set(0.22 * k * sc, y, z); parent.add(e); return e; });
+      const sm = new T.Mesh(new T.TorusGeometry(0.16 * sc, 0.03 * sc, 8, 24, Math.PI), black); sm.rotation.z = Math.PI; sm.position.set(0, y - 0.13 * sc, z); parent.add(sm);
+      [-1, 1].forEach(k => { const c = new T.Mesh(new T.CircleGeometry(0.07 * sc, 16), blush); c.position.set(0.36 * k * sc, y - 0.1 * sc, z - 0.02); parent.add(c); }); return eyes; };
+    let tick;
+    if (n === 0) {
+      const ball = new T.Mesh(new T.SphereGeometry(0.85, 48, 32), choc(0xc2185b, { roughness: 0.12 })); g.add(ball);
+      const eyes = face(g, 0.05, 0.8, 1.3);
+      tick = t => { const h = Math.abs(Math.sin(t * 3)); g.position.y = h * 0.35 - 0.1; const sq = 1 + (1 - h) * 0.12; g.scale.set(sq, 1 / sq, sq); g.rotation.y = Math.sin(t * 1.2) * 0.5; const bl = (t % 3.2) < 0.12 ? 0.15 : 1; eyes.forEach(e => e.scale.y = bl); };
+    } else if (n === 1) {
+      const hg = bonbonGeo('heart').clone(); hg.rotateX(Math.PI / 2); hg.computeBoundingBox(); const c = hg.boundingBox.getCenter(new T.Vector3()); hg.translate(-c.x, -c.y, -c.z);
+      const h = new T.Mesh(hg, choc(0x4a2416, { roughness: 0.25 })); h.scale.setScalar(0.95); g.add(h);
+      const cv = D.createElement('canvas'); cv.width = 256; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#e6c277'; x.textAlign = 'center'; x.font = '700 60px "Playfair Display", Georgia, serif'; x.fillText('Rahmat', 128, 66);
+      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
+      const lab = new T.Mesh(new T.PlaneGeometry(1.15, 0.43), new T.MeshBasicMaterial({ map: tx, transparent: true, depthTest: false })); lab.renderOrder = 9; lab.position.set(0, 0.0, 0.7); g.add(lab);
+      tick = t => { const b = 1 + Math.pow(Math.max(0, Math.sin(t * 4.5)), 8) * 0.12; g.scale.setScalar(b); g.rotation.y = Math.sin(t * 0.9) * 0.6; };
+    } else if (n === 2) {
+      const cup = new T.Mesh(new T.LatheGeometry([new T.Vector2(0, -0.5), new T.Vector2(0.45, -0.5), new T.Vector2(0.75, 0.0), new T.Vector2(0.8, 0.35), new T.Vector2(0.76, 0.36)], 48), new T.MeshPhysicalMaterial({ color: 0xe8f6f0, roughness: 0.1, clearcoat: 1, side: T.DoubleSide })); g.add(cup);
+      const hd = new T.Mesh(new T.TorusGeometry(0.24, 0.06, 10, 24), cup.material); hd.position.set(0.85, 0.05, 0); g.add(hd);
+      const tea = new T.Mesh(new T.CircleGeometry(0.74, 40), new T.MeshPhysicalMaterial({ color: 0xe0a040, roughness: 0.05, clearcoat: 1 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.28; g.add(tea);
+      const fl = new T.Group(); fl.position.y = 0.32; g.add(fl);
+      for (let i = 0; i < 8; i++) { const p = new T.Mesh(new T.SphereGeometry(0.13, 12, 8), new T.MeshStandardMaterial({ color: 0xf39bb4, roughness: 0.5 })); p.scale.set(1, 0.3, 0.55); const a2 = i / 8 * Math.PI * 2; p.position.set(Math.cos(a2) * 0.17, 0, Math.sin(a2) * 0.17); p.rotation.y = -a2; fl.add(p); }
+      const ctr = new T.Mesh(new T.SphereGeometry(0.08, 12, 8), new T.MeshStandardMaterial({ color: 0xf7d36b })); fl.add(ctr);
+      const st = sparkles(18, 0.35, 0xffffff, 0.16); st.position.y = 0.9; g.add(st);
+      tick = t => { fl.rotation.y = t * 0.8; fl.position.y = 0.32 + Math.sin(t * 2) * 0.02; g.rotation.y = Math.sin(t * 0.7) * 0.5; st.tick(t); st.material.opacity = 0.35; };
+    } else if (n === 3) {
+      const b = giftBox({ w: 1.2, h: 0.85, d: 1.2, color: 0x5b3423 }); b.group.position.y = -0.55; g.add(b.group);
+      tick = t => { const up = Math.pow(Math.max(0, Math.sin(t * 2.2)), 3); b.lid.position.y = b.h + up * 0.4; b.lid.rotation.z = up * 0.25; g.rotation.y = t * 0.8; g.position.y = Math.abs(Math.sin(t * 2.2)) * 0.08; };
+    } else if (n === 4) {
+      const gold = GOLD(), lotus = new T.Group(); g.add(lotus); lotus.position.y = -0.45;
+      [[0, 1.15, 0], [-0.42, 0.95, 0.5], [0.42, 0.95, -0.5], [-0.75, 0.7, 0.95], [0.75, 0.7, -0.95]].forEach(([x, h, r]) => { const p = new T.Mesh(new T.SphereGeometry(0.2, 24, 16), gold); p.scale.set(1, h * 2.4, 0.45); p.position.set(x * 1.15, h * 0.45, 0); p.rotation.z = r * 0.75; lotus.add(p); });
+      const base = new T.Mesh(new T.TorusGeometry(0.55, 0.05, 10, 40, Math.PI), gold); base.rotation.z = Math.PI; base.position.y = 0.05; lotus.add(base);
+      const sp = sparkles(24, 0.9, 0xffe2a0, 0.12); sp.position.y = 0.4; g.add(sp);
+      tick = t => { lotus.rotation.y = Math.sin(t * 0.9) * 0.7; lotus.scale.setScalar(1 + Math.sin(t * 2) * 0.04); sp.tick(t); };
+    } else {
+      const sh = new T.Mesh(new T.SphereGeometry(0.8, 40, 24), new T.MeshStandardMaterial({ color: 0xd9c29b, roughness: 0.7 })); sh.scale.set(1.25, 0.72, 0.75); g.add(sh);
+      const k = new T.Mesh(new T.SphereGeometry(0.66, 40, 24), new T.MeshPhysicalMaterial({ color: 0x8fae3e, roughness: 0.45, clearcoat: 0.4 })); k.scale.set(1.2, 0.62, 0.62); k.position.z = 0.17; g.add(k);
+      const fg = new T.Group(); fg.position.z = 0.6; g.add(fg); const eyes = face(fg, 0.07, 0, 1.0);
+      tick = t => { g.rotation.z = Math.sin(t * 2.4) * 0.25; g.rotation.y = Math.sin(t * 1.1) * 0.5; g.position.y = Math.abs(Math.sin(t * 2.4)) * 0.12; const bl = ((t + 1.3) % 2.8) < 0.12 ? 0.15 : 1; eyes.forEach(e => e.scale.y = bl); };
+    }
+    cam.position.set(0, 0.5, 4.4); cam.lookAt(0, 0.05, 0);
+    s.userData.tick = tick;
   } else if (kind === 'shape') { // constructor shape button
     const g = wholeBonbon({ shape: a, color: b, shell: c, finish: 'gloss', dust: 'none' }); s.add(g);
     const bb = bonbonGeo(a).boundingBox; g.position.y = -(bb.max.y) / 2;

@@ -113,7 +113,7 @@
     var s = M.set(), list = I18N.faq().concat((s.faq || []).map(function (f) { return { q: tl(f.q), a: tl(f.a) }; }));
     $('#faqApp').innerHTML = '<div style="text-align:center"><h2 class="h2 serif rv">' + t('faq_title') + '</h2></div><div class="faqgrid"><div>' +
       list.map(function (q, i) { return '<div class="qa rv"><button type="button" aria-expanded="false" data-qa="' + i + '">' + esc(q.q) + '<i aria-hidden="true">+</i></button><div class="ans"><div><p>' + esc(q.a) + '</p></div></div></div>'; }).join('') + '</div>' +
-      '<div class="game rv"><h3 class="serif">' + t('stickers_t') + '</h3><p class="hint">' + t('stickers_p') + '</p><div class="stk">' + STICKERS.join('') + '</div>' +
+      '<div class="game rv"><h3 class="serif">' + t('stickers_t') + '</h3><p class="hint">' + t('stickers_p') + '</p><div class="stk">' + STICKERS.map(function (x, i) { return '<span class="stkw">' + x + '<canvas class="b3i" data-b3i="stk|' + i + '" aria-hidden="true"></canvas></span>'; }).join('') + '</div>' +
       (s.stickers ? '<a class="cta sm drip" href="' + esc(s.stickers) + '" target="_blank" rel="noopener">' + t('stickers_add') + '</a>' : '<span class="hint">' + t('stickers_soon') + '</span>') +
       '<button type="button" class="cta sm" data-chat style="margin-top:8px">💬 ' + t('chat_t') + '</button></div></div>';
     FX.observe($('#faq'));
