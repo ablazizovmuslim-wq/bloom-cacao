@@ -307,7 +307,7 @@
   function coDefaults() {
     var u = S.me && S.me.user, saved = M.store('mavi_co') || {};
     return Object.assign({ name: u ? u.name : '', phone: u ? u.phone : '', district: '', address: '', date: S.cat.today, time: '', gift: { on: false, to: '', phone: '', secret: false },
-      cardText: '', cardDesign: 'cream', voice: '', engrave: '', comment: '', pay: 'cash', useWallet: false, promo: '' }, saved, { voice: '', promo: saved.promo || '' });
+      cardText: '', cardDesign: 'cream', voice: '', engrave: '', flower: '', comment: '', pay: 'cash', useWallet: false, promo: '' }, saved, { voice: '', promo: saved.promo || '' });
   }
   function renderCart() {
     if (!S.co) S.co = coDefaults();
@@ -377,11 +377,21 @@
       '<div class="field">' + t('gift_voice') + '<div class="rec" id="rec"><button type="button" class="ghost" data-rec style="padding:0 16px">🎙 ' + t('f_voice') + '</button></div></div>' +
       '<label class="field">' + t('f_engrave', M.fmt(s.engravePrice)) + '<input name="engrave" maxlength="24" value="' + esc(c.engrave) + '" placeholder="' + t('f_engrave_ph') + '"></label>' +
       (c.engrave ? '<div class="engr"><span>' + esc(c.engrave) + '</span></div>' : '') +
+      flowerField(c) +
       '<label class="field">' + t('f_comment') + '<textarea name="comment" maxlength="300">' + esc(c.comment) + '</textarea></label>' +
       '<div class="field">' + t('f_pay') + '<div class="opts"><button type="button" class="opt' + (c.pay === 'cash' ? ' on' : '') + '" data-pay="cash">' + t('pay_cash') + '</button><button type="button" class="opt' + (c.pay === 'card' ? ' on' : '') + '" data-pay="card">' + t('pay_card') + '</button></div></div>' +
       (u && u.balance > 0 ? '<label class="chk"><input type="checkbox" name="useWallet"' + (c.useWallet ? ' checked' : '') + '><span>' + t('use_wallet', som(u.balance)) + '</span></label>' : '') +
       '<div class="promo"><input name="promo" value="' + esc(c.promo) + '" placeholder="' + t('promo_ph') + '"><button type="button" class="ghost" data-promo style="padding:0 16px">' + t('apply') + '</button></div>' +
       '</form><div class="df" id="sum"></div>';
+  }
+  // Free surprise: one real flower of the customer's favourite kind goes into the box.
+  var FLOWERS = [['atirgul', '🌹'], ['lola', '🌷'], ['xrizantema', '🌼'], ['liliya', '⚜'], ['pion', '🌸'], ['orxideya', '🪻'], ['gerbera', '🌻']];
+  function flowerField(c) {
+    var known = FLOWERS.some(function (f) { return t('fl_' + f[0]) === c.flower; }), other = c.flower && !known;
+    return '<div class="field flowerq">🌸 ' + t('fl_q') + '<small class="hint" style="display:block;margin:2px 0 6px">' + t('fl_hint') + '</small><div class="opts fls">' +
+      FLOWERS.map(function (f) { var v = t('fl_' + f[0]); return '<button type="button" class="opt' + (c.flower === v ? ' on' : '') + '" data-flower="' + esc(v) + '">' + f[1] + ' ' + esc(v) + '</button>'; }).join('') +
+      '<button type="button" class="opt' + (other ? ' on' : '') + '" data-flower="__other">✎ ' + t('fl_other') + '</button></div>' +
+      (other || c.flowerOther ? '<input name="flower" maxlength="40" value="' + esc(other ? c.flower : '') + '" placeholder="' + t('fl_ph') + '" style="margin-top:8px">' : '') + '</div>';
   }
   var qTimer;
   function bindStep2(d) {
@@ -390,6 +400,7 @@
       c.name = f.name.value; c.phone = f.phone.value; c.district = f.district.value; c.address = f.address.value; c.time = f.time.value;
       c.cardText = f.cardText.value; c.engrave = f.engrave.value; c.comment = f.comment.value; c.promo = f.promo.value.trim().toUpperCase();
       c.date = f.date.value || S.cat.today;
+      if (f.flower) c.flower = f.flower.value.trim();
       if (f.useWallet) c.useWallet = f.useWallet.checked;
       if (f.giftTo) { c.gift.to = f.giftTo.value; c.gift.phone = f.giftPhone.value; c.gift.secret = f.giftSecret.checked; }
       M.store('mavi_co', Object.assign({}, c, { voice: '' }));
@@ -413,6 +424,7 @@
       else if ((b = e.target.closest('[data-pay]'))) { c.pay = b.dataset.pay; $$('[data-pay]', d).forEach(function (x) { x.classList.toggle('on', x === b); }); }
       else if ((b = e.target.closest('[data-des]'))) { c.cardDesign = b.dataset.des; $$('[data-des]', d).forEach(function (x) { x.classList.toggle('on', x === b); }); $('#env').style.setProperty('--cardbg', DESIGNS[c.cardDesign]); }
       else if (e.target.closest('[data-seal]')) { read(); $('#env').classList.add('sealed'); var r = $('#env').getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 14, true); M.toast(t('sealed')); }
+      else if ((b = e.target.closest('[data-flower]'))) { read(); var v = b.dataset.flower; if (v === '__other') { c.flowerOther = true; if (FLOWERS.some(function (f) { return t('fl_' + f[0]) === c.flower; })) c.flower = ''; } else { c.flowerOther = false; c.flower = c.flower === v ? '' : v; } rerender(); if (v === '__other') { var fi = $('#coForm input[name=flower]'); if (fi) fi.focus(); } }
       else if (e.target.closest('[data-rec]')) record();
       else if (e.target.closest('[data-promo]')) { read(); quote(true); }
       else if (e.target.closest('[data-back]')) { read(); S.coStep = 1; renderCart(); }
@@ -431,7 +443,7 @@
   function payload() {
     var c = S.co;
     return { lines: S.cart, name: c.name, phone: c.phone, district: c.district, address: c.address, date: c.date, time: c.time, comment: c.comment,
-      pay: c.pay, useWallet: c.useWallet, promo: c.promo, engrave: c.engrave, cardText: c.cardText, cardDesign: c.cardDesign, voice: c.voice, gift: c.gift };
+      pay: c.pay, useWallet: c.useWallet, promo: c.promo, engrave: c.engrave, flower: c.flower, cardText: c.cardText, cardDesign: c.cardDesign, voice: c.voice, gift: c.gift };
   }
   function quote(showErr) {
     clearTimeout(qTimer);
@@ -479,7 +491,7 @@
     btn.disabled = true; btn.textContent = t('placing');
     try {
       var o = await API.call('order', payload());
-      S.lastOrder = o; S.cart = []; M.saveCart(); S.co.promo = ''; S.co.voice = ''; S.co.cardText = ''; S.co.engrave = ''; S.co.gift = { on: false, to: '', phone: '', secret: false };
+      S.lastOrder = o; S.cart = []; M.saveCart(); S.co.promo = ''; S.co.voice = ''; S.co.cardText = ''; S.co.engrave = ''; S.co.flower = ''; S.co.flowerOther = false; S.co.gift = { on: false, to: '', phone: '', secret: false };
       M.store('mavi_co', Object.assign({}, S.co));
       S.coStep = 3; renderCart();
       var r = $('#cartD').getBoundingClientRect();

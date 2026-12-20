@@ -402,7 +402,7 @@
     var o = {
       id: ++db.seq.order, user: user ? user.id : null, name: name, phone: phone, district: q.district, address: address, date: date,
       time: str(payload.time, 20), comment: str(payload.comment, 300), pay: ['cash', 'card'].indexOf(payload.pay) >= 0 ? payload.pay : 'cash',
-      lines: q.lines, items: q.items, extras: q.extras, engrave: q.engrave, discount: q.discount, promo: q.promo,
+      lines: q.lines, items: q.items, extras: q.extras, engrave: q.engrave, flower: str(payload.flower, 40), discount: q.discount, promo: q.promo,
       delivery: q.delivery, total: q.total, wallet: q.wallet, toPay: q.toPay, cashback: q.cashback,
       card: { text: str(payload.cardText, 400), design: str(payload.cardDesign, 20), voice: str(payload.voice, 3000000) },
       gift: gift, preorder: !q.isToday, status: 'new', created: now, history: [{ s: 'new', at: now }], reviewed: false,

@@ -136,6 +136,11 @@
     prize_coins: ['+{0} tanga', '+{0} монет', '+{0} coins'], prize_promo: ['−{0}% promokod', 'Промокод −{0}%', '−{0}% promo code'],
     you_won: ['Yutugʻingiz', 'Ваш выигрыш', 'You won'], next_in: ['Keyingisi: {0}', 'Следующий через: {0}', 'Next in: {0}'], need_login_play: ['Oʻynash uchun kiring', 'Войдите, чтобы играть', 'Sign in to play'],
     // AI
+    fl_q: ['Qaysi gulni yaxshi koʻrasiz?', 'Какой цветок вы любите?', 'Which flower do you love?'],
+    fl_hint: ['Sovgʻa: buyurtmangiz qutisidan shu guldan 1 dona chiqadi — bepul', 'Подарок: в коробке с заказом будет 1 такой цветок — бесплатно', 'A gift: one of these flowers will be in your box — free'],
+    fl_atirgul: ['Atirgul', 'Роза', 'Rose'], fl_lola: ['Lola', 'Тюльпан', 'Tulip'], fl_xrizantema: ['Xrizantema', 'Хризантема', 'Chrysanthemum'],
+    fl_liliya: ['Liliya', 'Лилия', 'Lily'], fl_pion: ['Pion', 'Пион', 'Peony'], fl_orxideya: ['Orxideya', 'Орхидея', 'Orchid'], fl_gerbera: ['Gerbera', 'Гербера', 'Gerbera'],
+    fl_other: ['Boshqa', 'Другой', 'Other'], fl_ph: ['Gul nomini yozing', 'Напишите название цветка', 'Type the flower'],
     scratch_locked: ['Karta har buyurtmadan keyin beriladi — buyurtma bering va bonusni oching!', 'Карта появляется после каждого заказа — сделайте заказ и откройте бонус!', 'A card comes with every order — place an order and scratch for your bonus!'],
     scratch_locked_s: ['Buyurtmadan keyin 🎁', 'После заказа 🎁', 'After an order 🎁'],
     ai_title: ['Sovgʻa tanlab beramiz', 'Подберём подарок', 'We will pick a gift'],

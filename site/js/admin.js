@@ -152,6 +152,7 @@
             '<ul class="lines">' + o.lines.map(function (l) { return '<li>' + esc(lineText(l)) + ' × ' + l.qty + ' = ' + som(l.sum) + '</li>'; }).join('') + '</ul>' +
             (o.bonus && o.bonus.length ? '<div style="background:#eef7e8;border-radius:8px;padding:6px 8px;margin:4px 0">🍀 <b>Qoʻshib bering (omad sovgʻasi):</b> ' + esc(o.bonus.join(', ')) + '</div>' : '') +
             (o.engrave ? '<div>✍ Shokoladga ism: <b>' + esc(o.engrave) + '</b></div>' : '') +
+            (o.flower ? '<div style="background:#fdeef3;border-radius:8px;padding:6px 8px;margin:4px 0">🌹 <b>Qutiga 1 dona gul soling:</b> ' + esc(o.flower) + '</div>' : '') +
             (o.card && o.card.text ? '<div>💌 Tabriknoma (' + esc(o.card.design) + '): «' + esc(o.card.text) + '»</div>' : '') +
             (o.card && o.card.voice ? '<div>🎙 <audio controls src="' + esc(o.card.voice) + '"></audio></div>' : '') +
             (o.comment ? '<div>💬 ' + esc(o.comment) + '</div>' : '') +

@@ -131,6 +131,7 @@ function orderText(o) {
     (o.gift ? '🎁 Sovgʻa: ' + h(o.gift.to) + ' ' + h(o.gift.phone) + (o.gift.secret ? ' (sir)' : '') + '\n' : '') +
     o.lines.map((l) => '• ' + h(lineText(l)) + ' × ' + l.qty + ' = ' + fmt(l.sum)).join('\n') + '\n' +
     (o.bonus && o.bonus.length ? '🍀 Qoʻshib bering (omad sovgʻasi): ' + h(o.bonus.join(', ')) + '\n' : '') +
+    (o.flower ? '🌹 Qutiga 1 dona gul: ' + h(o.flower) + '\n' : '') +
     (o.engrave ? '✍️ Ism: ' + h(o.engrave) + '\n' : '') + (o.card && o.card.text ? '💌 «' + h(o.card.text) + '»\n' : '') + (o.card && o.card.voice ? '🎙 Ovozli tabrik: ' + site + o.card.voice + '\n' : '') +
     (o.comment ? '💬 ' + h(o.comment) + '\n' : '') +
     (o.discount ? 'Chegirma: −' + fmt(o.discount) + ' (' + h(o.promo) + ')\n' : '') + (o.wallet ? 'Hamyondan: −' + fmt(o.wallet) + '\n' : '') +
