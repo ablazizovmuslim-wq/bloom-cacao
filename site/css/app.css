@@ -868,3 +868,30 @@ body.no-reviews #sharhlar,body.no-reviews a[href="#sharhlar"],body.no-classes #m
 
 /* === PERF: skip layout/paint of sections that are off screen (each has ~800 ornament nodes) === */
 main > section:not(.hero),footer.foot{content-visibility:auto;contain-intrinsic-size:auto 900px}
+
+/* === INTRO v2: logo draws itself, then the name is typed like on a keyboard (no per-letter 3D = no jitter) === */
+#loader .choc{animation:chocIn 1s cubic-bezier(.6,.05,.3,1) forwards,chocOut 1.1s 4.1s cubic-bezier(.7,0,.2,1) forwards}
+#loader .llogo{display:block;margin:0 auto 14px;overflow:visible}
+#loader .llogo path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s .55s cubic-bezier(.6,0,.3,1) forwards}
+#loader .llogo path:nth-child(2),#loader .llogo path:nth-child(3){animation-delay:.7s}
+#loader .llogo path:nth-child(4),#loader .llogo path:nth-child(5){animation-delay:.85s}
+#loader .llogo path:nth-child(6){animation-delay:1s}
+#loader .llogo circle{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:lpop .45s cubic-bezier(.3,1.6,.5,1) forwards}
+#loader .llogo circle:nth-child(1){animation-delay:1.45s}#loader .llogo circle:nth-child(2){animation-delay:1.5s}#loader .llogo circle:nth-child(3){animation-delay:1.4s}
+#loader .llogo circle:nth-child(4){animation-delay:1.55s}#loader .llogo circle:nth-child(5){animation-delay:1.6s}
+@keyframes lpop{to{opacity:1;transform:scale(1)}}
+#loader .lword{position:relative;display:inline-block;white-space:nowrap;line-height:1.15}
+#loader .lghost{visibility:hidden}
+#loader .ltype{position:absolute;left:0;top:0;white-space:nowrap}
+#loader .lt{background:linear-gradient(110deg,#c99a45 0%,#f6e3a8 35%,#e6c277 55%,#b88934 80%,#f3d98f 100%);background-size:var(--lw,100%) 100%;background-repeat:no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent}
+#loader .lcaret{display:inline-block;width:.06em;height:.82em;margin-left:.06em;vertical-align:-.06em;background:#f0d48c;border-radius:2px;opacity:0;box-shadow:0 0 12px rgba(240,212,140,.7)}
+#loader.typing .lcaret{opacity:1}
+#loader.typed .lcaret{animation:lblink .8s steps(1) infinite}
+@keyframes lblink{50%{opacity:0}}
+#loader .lline{width:220px;transform:scaleX(0);animation:lgrow .9s 3.25s cubic-bezier(.3,0,.2,1) forwards}
+@keyframes lgrow{to{transform:scaleX(1)}}
+/* hero title after the intro: soft rise, no 3D flip */
+.brand .ch{transform:translateY(.25em);animation:chUp .9s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(4.5s + var(--i)*.06s)}
+html.seen .brand .ch{animation-delay:calc(.2s + var(--i)*.05s)}
+html.seen #loader{display:none}
+html.still #loader .llogo path{stroke-dashoffset:0;animation:none}html.still #loader .llogo circle{opacity:1;transform:none;animation:none}
