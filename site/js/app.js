@@ -192,7 +192,7 @@
     if (o) renderMob();
     $('#mob').classList.toggle('open', o); document.documentElement.classList.toggle('noscroll', o);
   }
-  var THEMES = { choc: ['#3b2216', '#e6c277'], rose: ['#5a1028', '#f0c987'], night: ['#121a3a', '#e6c277'], noir: ['#111111', '#d9b56a'] };
+  var THEMES = { choc: ['#3b2216', '#e6c277'], rose: ['#5a1028', '#f0c987'], night: ['#121a3a', '#e6c277'], noir: ['#111111', '#d9b56a'], pista: ['#2f4a1c', '#e9e3c4'], malina: ['#5e0f33', '#ffd1dc'], karamel: ['#6b3f1a', '#f2c98a'], emerald: ['#0f4a37', '#e6c277'], lavanda: ['#3d2d66', '#d9d4e8'], okean: ['#0e4a63', '#e8f4f8'], sakura: ['#5a2a40', '#ffe4ec'], qahva: ['#2e1f17', '#e8d7bf'], asal: ['#5e3f0a', '#f6d36b'], vanil: ['#4d4129', '#fff3d6'], gilos: ['#4a0a12', '#ff6b7a'], mango: ['#6b3508', '#ffe0a8'], yalpiz: ['#1d4d3f', '#e8fff7'], shampan: ['#4a3f2e', '#f7e7c4'], qishki: ['#22364d', '#f2f8ff'], ramazon: ['#0c3d26', '#e6c277'] };
   function applyTheme(th) { if (!THEMES[th]) th = 'choc'; document.documentElement.dataset.theme = th; M.store('mavi_theme', th); var tc = document.querySelector('meta[name=theme-color]'); if (tc && document.body.dataset.mode !== 'day') tc.content = THEMES[th][0]; }
   function autoMode(m) { if (m !== 'auto') return m; var h = new Date(Date.now() + 5 * 3600e3).getUTCHours(); return h >= 7 && h < 18 ? 'day' : 'night'; }
   function applySeason() {
