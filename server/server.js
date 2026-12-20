@@ -684,7 +684,7 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(SITE)) { res.writeHead(403); return res.end(); }
     if (p === '/admin') file = path.join(SITE, 'admin.html');
     const versioned = url.searchParams.get('v') === assetVersion() && /\.(js|css)$/.test(file);
-    return serveFile(res, file, versioned ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg|ico)$/.test(file) ? 'public, max-age=604800' : 'no-cache', req);
+    return serveFile(res, file, versioned || /[\\/]js[\\/]vendor[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg|ico)$/.test(file) ? 'public, max-age=604800' : 'no-cache', req);
   } catch (e) {
     console.error(e); if (!res.headersSent) send(res, 500, { error: e.message === 'too_big' ? 'too_big' : 'server' });
   }

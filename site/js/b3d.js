@@ -1,0 +1,646 @@
+/* Bloom & Cacao — live 3D (three.js): AI gift orb, "how chocolate is born" story,
+   bon-bon constructor (3D cut-away), shape buttons, kit cups and box bon-bons.
+   Everything degrades to the existing SVG/CSS pictures when WebGL is missing or animations are off. */
+const W = window, D = document;
+let pref = 'auto'; try { pref = localStorage.getItem('mavi_anim') || 'auto'; } catch (e) {}
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LITE = pref === 'lite' || (pref !== 'full' && (matchMedia('(max-width: 820px), (pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4));
+
+function glOK() {
+  try { const c = D.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+
+let T = null, loading = null;
+const views = new Map();      // mount type -> View
+const icons = new Set();      // canvases with data-b3i
+const vis = new WeakMap();    // element -> visible?
+let io = null, iconR = null;
+
+if (pref !== 'off' && glOK()) start();
+
+function start() {
+  io = new IntersectionObserver(es => es.forEach(e => vis.set(e.target, e.isIntersecting)), { rootMargin: '250px 0px' });
+  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); ensure(); } }, { rootMargin: '900px 0px' });
+  const scan = () => {
+    if (!T) { D.querySelectorAll('[data-b3d],canvas[data-b3i]').forEach(el => near.observe(el)); return; }
+    D.querySelectorAll('[data-b3d]').forEach(mountView);
+    D.querySelectorAll('canvas[data-b3i]').forEach(el => { if (!icons.has(el)) { icons.add(el); io.observe(el); } });
+    icons.forEach(el => { if (!el.isConnected) { icons.delete(el); io.unobserve(el); } });
+  };
+  let q = 0;
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; scan(); }); }).observe(D.body, { childList: true, subtree: true });
+  scan();
+  W.B3D = { rescan: scan };
+  function ensure() {
+    if (loading) return loading;
+    loading = import('./vendor/three-0.170.0.module.min.js').then(m => { T = m; D.documentElement.classList.add('b3d'); scan(); loop(); })
+      .catch(e => { console.warn('3D off', e); });
+    return loading;
+  }
+}
+
+function mountView(el) {
+  const type = el.dataset.b3d;
+  let v = views.get(type);
+  try {
+    if (!v) { v = new (KINDS[type])(); views.set(type, v); }
+    if (v.mount !== el) v.attach(el);
+    else if (v.sync) v.sync(el);
+  } catch (e) { console.warn('3D view failed', type, e); el.classList.remove('has3d'); }
+}
+
+/* ---------------- shared helpers ---------------- */
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+
+function makeRenderer(canvas, w, h) {
+  const r = new T.WebGLRenderer({ canvas, antialias: !LITE, alpha: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  r.setPixelRatio(Math.min(W.devicePixelRatio || 1, LITE ? 1.3 : 1.8));
+  r.setSize(w || 300, h || 300, false);
+  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  r.outputColorSpace = T.SRGBColorSpace;
+  r.localClippingEnabled = true;
+  r.setClearColor(0x000000, 0);
+  return r;
+}
+// warm "chocolate studio" environment for glossy reflections
+function makeEnv(r) {
+  const s = new T.Scene();
+  const g = new T.SphereGeometry(10, 32, 16);
+  const cols = new Float32Array(g.attributes.position.count * 3), c = new T.Color();
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    const y = g.attributes.position.getY(i) / 10;
+    c.set(y > 0 ? 0x5a3626 : 0x1a0d08).lerp(new T.Color(y > 0.5 ? 0x9a7048 : 0x2a160c), Math.abs(y)); c.toArray(cols, i * 3);
+  }
+  g.setAttribute('color', new T.BufferAttribute(cols, 3));
+  s.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+  const panel = (col, x, y, z, w, h, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  panel(0xfff3dc, -5, 6, 5, 6, 3, 3.2);     // key softbox
+  panel(0xffd9a0, 6, 2, 3, 3, 6, 2.0);      // warm rim
+  panel(0xffffff, 0, 4, -7, 8, 2, 1.4);     // back strip
+  panel(0xe6c277, -6, -1, -3, 3, 3, 1.2);   // gold bounce
+  const pm = new T.PMREMGenerator(r), tex = pm.fromScene(s, 0.035).texture; pm.dispose();
+  return tex;
+}
+function lights(scene) {
+  scene.add(new T.HemisphereLight(0xfff1dd, 0x2a160c, 0.9));
+  const d = new T.DirectionalLight(0xfff0d8, 1.6); d.position.set(-3, 5, 4); scene.add(d);
+  const r = new T.DirectionalLight(0xffc98a, 0.9); r.position.set(4, 2, -3); scene.add(r);
+}
+function choc(color, o = {}) {
+  return new T.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.1 }, o));
+}
+function shadowTex() {
+  const c = D.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); return t;
+}
+function blob(size, op = 1) {
+  const m = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false, opacity: op }));
+  m.rotation.x = -Math.PI / 2; return m;
+}
+function sparkTex() {
+  const c = D.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,248,220,1)'); gr.addColorStop(.25, 'rgba(255,220,140,.8)'); gr.addColorStop(1, 'rgba(255,200,100,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+}
+function sparkles(n, radius, color = 0xffe2a0, size = 0.08) {
+  const g = new T.BufferGeometry(), p = new Float32Array(n * 3), seed = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = rnd() * Math.PI * 2, r = radius * (0.5 + rnd() * 0.6); p[i * 3] = Math.cos(a) * r; p[i * 3 + 1] = (rnd() - 0.3) * radius; p[i * 3 + 2] = Math.sin(a) * r; seed[i] = rnd(); }
+  g.setAttribute('position', new T.BufferAttribute(p, 3));
+  const pts = new T.Points(g, new T.PointsMaterial({ map: sparkTex(), color, size, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  pts.userData = { base: p.slice(), seed, radius };
+  pts.tick = t => {
+    const a = g.attributes.position.array, b = pts.userData.base;
+    for (let i = 0; i < n; i++) { const s = seed[i], ang = t * (0.25 + s * 0.4) + s * 20; const x = b[i * 3], z = b[i * 3 + 2], r = Math.hypot(x, z), a0 = Math.atan2(z, x) + ang * 0.5;
+      a[i * 3] = Math.cos(a0) * r; a[i * 3 + 2] = Math.sin(a0) * r; a[i * 3 + 1] = b[i * 3 + 1] + Math.sin(t * 1.5 + s * 9) * 0.08; }
+    g.attributes.position.needsUpdate = true;
+    pts.material.opacity = 0.65 + Math.sin(t * 3) * 0.25;
+  };
+  return pts;
+}
+// merge duplicate vertices so extruded/lathe shapes shade smoothly; adds spherical UVs
+function smooth(geo, keepUV) {
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  const pos = geo.attributes.position, map = new Map(), idx = [], P = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = Math.round(x * 1e4) + '_' + Math.round(y * 1e4) + '_' + Math.round(z * 1e4);
+    let j = map.get(k); if (j === undefined) { j = P.length / 3; map.set(k, j); P.push(x, y, z); } idx.push(j);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(idx);
+  g.computeBoundingBox(); const bb = g.boundingBox, uv = [];
+  for (let i = 0; i < P.length; i += 3) uv.push(Math.atan2(P[i + 2], P[i]) / (Math.PI * 2) + 0.5, (P[i + 1] - bb.min.y) / (bb.max.y - bb.min.y || 1));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/* ---------------- bon-bon shapes ---------------- */
+function shape2D(id) {
+  const s = new T.Shape();
+  if (id === 'heart') {
+    s.moveTo(0, -0.95); s.bezierCurveTo(-0.35, -0.6, -1.05, -0.25, -1.0, 0.25); s.bezierCurveTo(-0.95, 0.8, -0.3, 0.95, 0, 0.5);
+    s.bezierCurveTo(0.3, 0.95, 0.95, 0.8, 1.0, 0.25); s.bezierCurveTo(1.05, -0.25, 0.35, -0.6, 0, -0.95);
+  } else if (id === 'square') {
+    const r = 0.22, a = 0.82; s.moveTo(-a + r, -a); s.lineTo(a - r, -a); s.quadraticCurveTo(a, -a, a, -a + r); s.lineTo(a, a - r); s.quadraticCurveTo(a, a, a - r, a);
+    s.lineTo(-a + r, a); s.quadraticCurveTo(-a, a, -a, a - r); s.lineTo(-a, -a + r); s.quadraticCurveTo(-a, -a, -a + r, -a);
+  } else if (id === 'flower') {
+    const n = 6; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2, r = 0.72 + 0.24 * Math.cos(n * a); const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+  } else { // star
+    for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.48 : 1.0; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+  }
+  return s;
+}
+const SHAPES = {};
+// "puffy" solid over any star-shaped outline: R(θ) from the 2D shape, a superellipse profile from base to top
+function puffy(Rf, H, n, N = 128, M = 30) {
+  const prof = [];   // [s (0..1 of R), y]
+  prof.push([0, 0]); for (let i = 1; i <= 5; i++) { const a = i / 5 * Math.PI / 2; prof.push([0.9 + 0.1 * Math.sin(a), 0.07 * (1 - Math.cos(a))]); }
+  for (let i = 1; i <= M; i++) { const a = i / M * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); prof.push([Math.pow(c, 2 / n), 0.07 + (H - 0.07) * Math.pow(sn, 2 / n)]); }
+  const P = [], U = [], I = [], rows = prof.length;
+  for (let j = 0; j < rows; j++) for (let k = 0; k < N; k++) { const th = k / N * Math.PI * 2, R = Rf(th) * prof[j][0]; P.push(Math.cos(th) * R, prof[j][1], Math.sin(th) * R); U.push(k / N, prof[j][1] / H); }
+  for (let j = 0; j < rows - 1; j++) for (let k = 0; k < N; k++) { const a = j * N + k, b = j * N + (k + 1) % N, c = a + N, d = b + N; I.push(a, c, b, b, c, d); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  // the first ring (s=0) and last ring (top, s=0) collapse to points; that's fine for shading
+  return g;
+}
+function outlineR(shape) {
+  const pts = shape.getSpacedPoints(480);
+  return th => {
+    const dx = Math.cos(th), dy = -Math.sin(th); let best = 1e9;   // z maps to -y of the 2D shape
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1], ex = q.x - p.x, ey = q.y - p.y, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
+      const t = (p.x * ey - p.y * ex) / den, u = (p.x * dy - p.y * dx) / den; if (t > 0 && u >= 0 && u <= 1 && t < best) best = t;
+    }
+    return best < 1e8 ? best : 0.5;
+  };
+}
+function bonbonGeo(id) {
+  if (SHAPES[id]) return SHAPES[id];
+  let g;
+  if (id === 'sphere') { g = new T.SphereGeometry(0.85, 48, 32); g.translate(0, 0.85, 0); }
+  else if (id === 'dome') g = puffy(() => 0.98, 1.08, 2);
+  else if (id === 'gem') {
+    const pts = [new T.Vector2(0, 0), new T.Vector2(0.55, 0.02), new T.Vector2(0.95, 0.42), new T.Vector2(1.0, 0.52), new T.Vector2(0.62, 0.95), new T.Vector2(0, 0.95)];
+    g = new T.LatheGeometry(pts, 10); g = g.toNonIndexed(); g.computeVertexNormals();
+    g.computeBoundingBox(); const bb = g.boundingBox, P = g.attributes.position.array, uv = [];
+    for (let i = 0; i < P.length; i += 3) uv.push(Math.atan2(P[i + 2], P[i]) / (Math.PI * 2) + 0.5, (P[i + 1] - bb.min.y) / (bb.max.y - bb.min.y));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.userData.flat = true;
+  } else {
+    const o = { heart: [0.82, 2.6, 1.05], square: [0.72, 5, 1.0], flower: [0.78, 2.6, 1.08], star: [0.62, 2.2, 1.05] }[id] || [0.8, 2.6, 1];
+    const R = outlineR(shape2D(id)); g = puffy(th => R(th) * o[2], o[0], o[1]);
+  }
+  g.computeBoundingBox(); SHAPES[id] = g; return g;
+}
+// finish textures (splash / marble / ombre) painted on a canvas
+const TEX = {};
+function finishTex(finish, color, shell) {
+  const key = finish + color + shell; if (TEX[key]) return TEX[key];
+  const c = D.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, 512, 256);
+  if (finish === 'splash') {
+    for (let i = 0; i < 260; i++) { g.fillStyle = ['#f6e3a8', '#e6c277', '#ffffff', shell][i % 4]; g.globalAlpha = 0.55 + rnd() * 0.45; g.beginPath(); g.arc(rnd() * 512, rnd() * 256, 1 + rnd() * rnd() * 9, 0, 7); g.fill(); }
+  } else if (finish === 'marble') {
+    g.globalAlpha = 0.5; g.lineCap = 'round';
+    for (let k = 0; k < 14; k++) { g.strokeStyle = k % 2 ? '#fff6e6' : shell; g.lineWidth = 2 + rnd() * 7; g.beginPath(); let x = rnd() * 512, y = rnd() * 256; g.moveTo(x, y);
+      for (let j = 0; j < 8; j++) { x += 30 + rnd() * 60; y += (rnd() - 0.5) * 90; g.quadraticCurveTo(x - 20, y + (rnd() - 0.5) * 80, x, y); } g.stroke(); }
+  } else if (finish === 'ombre') {
+    const gr = g.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, shell); gr.addColorStop(0.55, color); gr.addColorStop(1, '#ffffff'); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; TEX[key] = t; return t;
+}
+function bonbonMat(cfg) {
+  const s = SET();
+  const shell = (find(s.shells, cfg.shell) || { color: '#3b2216' }).color;
+  const col = (find(s.colors, cfg.color) || {}).color || shell;
+  const f = cfg.finish || 'gloss';
+  const o = { color: f === 'gloss' || f === 'metal' ? col : '#ffffff' };
+  if (f === 'metal') Object.assign(o, { metalness: 0.85, roughness: 0.26, clearcoat: 0.6 });
+  if (f === 'splash' || f === 'marble' || f === 'ombre') o.map = finishTex(f, col, shell);
+  const m = choc(o.color, o); if (o.map) m.map = o.map;
+  m.flatShading = !!bonbonGeo(cfg.shape || 'dome').userData.flat;
+  return m;
+}
+function SET() { const M = W.MAVI; const s = M && M.set && M.set(); return (s && s.bonbon) || { shells: [], colors: [], l1: [], l2: [], dust: [] }; }
+function find(list, id) { return (list || []).find(x => x.id === id); }
+
+// dust / sprinkles on top of a bon-bon
+function dustFor(geo, color, n = 70) {
+  if (!color || color === 'transparent') return null;
+  const pos = geo.attributes.position, nor = geo.attributes.normal, h = geo.boundingBox.max.y;
+  const m = new T.InstancedMesh(new T.IcosahedronGeometry(0.035, 0), new T.MeshStandardMaterial({ color, roughness: 0.35, metalness: /e6c277/i.test(color) ? 0.9 : 0.1 }), n);
+  const dm = new T.Object3D(); let k = 0, guard = 0;
+  while (k < n && guard++ < 20000) {
+    const i = Math.floor(rnd() * pos.count); if (pos.getY(i) < h * 0.62 || nor.getY(i) < 0.35) continue;
+    dm.position.set(pos.getX(i), pos.getY(i), pos.getZ(i)).addScaledVector(new T.Vector3(nor.getX(i), nor.getY(i), nor.getZ(i)), 0.012);
+    dm.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6); const sc = 0.5 + rnd() * 1.1; dm.scale.set(sc, sc * 0.5, sc); dm.updateMatrix(); m.setMatrixAt(k++, dm.matrix);
+  }
+  m.count = k; m.userData.drop = 0; return m;
+}
+function wholeBonbon(cfg) {
+  const g = new T.Group(), geo = bonbonGeo(cfg.shape || 'dome');
+  const body = new T.Mesh(geo, bonbonMat(cfg)); g.add(body);
+  const dc = (find(SET().dust, cfg.dust) || {}).color; const d = dustFor(geo, dc, 40); if (d) g.add(d);
+  return g;
+}
+
+/* ---------------- base view (own renderer) ---------------- */
+class View {
+  constructor() { this.canvas = D.createElement('canvas'); this.canvas.className = 'b3c'; this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(35, 1, 0.05, 60); this.t = 0; this.mx = 0; this.my = 0; }
+  attach(el) {
+    if (this.ro) this.ro.disconnect(); if (this.mount) io.unobserve(this.mount);
+    this.mount = el; el.classList.add('has3d'); el.appendChild(this.canvas); io.observe(el); vis.set(el, true);
+    if (!this.r) { this.r = makeRenderer(this.canvas); this.scene.environment = makeEnv(this.r); lights(this.scene); this.build(); }
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el); this.resize();
+    if (!this._pm) { this._pm = 1; this.canvas.addEventListener('pointermove', e => { const b = this.canvas.getBoundingClientRect(); this.mx = (e.clientX - b.left) / b.width - 0.5; this.my = (e.clientY - b.top) / b.height - 0.5; }); this.canvas.addEventListener('pointerleave', () => { this.mx = this.my = 0; }); }
+    if (this.sync) this.sync(el);
+  }
+  resize() { const w = this.mount.clientWidth || 300, h = this.mount.clientHeight || 300; this.r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  frame(dt) { if (!this.mount || !this.mount.isConnected || !vis.get(this.mount)) return; this.t += dt; this.update(this.t, dt); this.r.render(this.scene, this.camera); }
+}
+
+/* ---------------- AI orb: gift box opens, glowing bon-bon floats out ---------------- */
+class Orb extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 1.9, 7.6); this.camera.lookAt(0, 1.05, 0); this.camera.fov = 30; this.camera.updateProjectionMatrix();
+    const box = new T.Group(); s.add(box); this.box = box;
+    const rb = (w, h, d, r) => { const sh = new T.Shape(), x = w / 2, z = d / 2; sh.moveTo(-x + r, -z); sh.lineTo(x - r, -z); sh.quadraticCurveTo(x, -z, x, -z + r); sh.lineTo(x, z - r); sh.quadraticCurveTo(x, z, x - r, z); sh.lineTo(-x + r, z); sh.quadraticCurveTo(-x, z, -x, z - r); sh.lineTo(-x, -z + r); sh.quadraticCurveTo(-x, -z, -x + r, -z);
+      const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 6 }); g.rotateX(-Math.PI / 2); return g; };
+    const ruby = choc(0x6b1027, { roughness: 0.4, clearcoat: 0.7, sheen: 1, sheenColor: new T.Color(0xc2185b), sheenRoughness: 0.5 });
+    const gold = new T.MeshPhysicalMaterial({ color: 0xe6c277, metalness: 1, roughness: 0.22, clearcoat: 1 });
+    const base = new T.Mesh(rb(1.6, 1.0, 1.6, 0.12), ruby); box.add(base);
+    const rv = new T.Mesh(new T.BoxGeometry(0.22, 1.02, 1.66), gold); rv.position.y = 0.5; box.add(rv);
+    const rh = new T.Mesh(new T.BoxGeometry(1.66, 1.02, 0.22), gold); rh.position.y = 0.5; box.add(rh);
+    const lid = new T.Group(); box.add(lid); this.lid = lid;
+    const lm = new T.Mesh(rb(1.78, 0.32, 1.78, 0.14), ruby); lid.add(lm);
+    const l1 = new T.Mesh(new T.BoxGeometry(0.22, 0.34, 1.84), gold); l1.position.y = 0.16; lid.add(l1);
+    const l2 = new T.Mesh(new T.BoxGeometry(1.84, 0.34, 0.22), gold); l2.position.y = 0.16; lid.add(l2);
+    const loop = new T.TorusGeometry(0.26, 0.07, 12, 32);
+    [-1, 1].forEach(k => { const b = new T.Mesh(loop, gold); b.position.set(0.24 * k, 0.48, 0); b.rotation.set(-0.4, 0, 0.5 * k); b.scale.set(1, 0.7, 1); lid.add(b); });
+    const knot = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), gold); knot.position.y = 0.42; lid.add(knot);
+    lid.position.y = 1.0;
+    const glow = new T.Group(); s.add(glow); this.glow = glow;
+    const bb = new T.Mesh(bonbonGeo('heart'), choc(0xd4a53a, { metalness: 0.75, roughness: 0.2, emissive: new T.Color(0x6a4a10), emissiveIntensity: 0.5 }));
+    bb.scale.setScalar(0.42); bb.position.y = -0.15; glow.add(bb); this.bb = bb;
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: sparkTex(), color: 0xffd98a, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
+    halo.scale.setScalar(2.4); glow.add(halo); this.halo = halo;
+    this.sp = sparkles(60, 1.6, 0xffe2a0, 0.12); this.sp.position.y = 1.2; s.add(this.sp);
+    const ringM = new T.MeshBasicMaterial({ color: 0xe6c277, transparent: true, opacity: 0.55 });
+    this.rings = [1.55, 1.9].map((r, i) => { const m = new T.Mesh(new T.TorusGeometry(r, 0.012, 6, 120), ringM); m.rotation.x = Math.PI / 2 + (i ? 0.35 : -0.25); m.position.y = 0.8; s.add(m); return m; });
+    const sh = blob(3.2, 0.8); sh.position.y = -0.02; s.add(sh);
+  }
+  update(t) {
+    const open = (Math.sin(t * 0.9) * 0.5 + 0.5);            // breathing open / close
+    const o = ss(0.15, 1, open);
+    this.lid.position.y = 1.0 + o * 0.9; this.lid.rotation.z = -o * 0.35; this.lid.position.x = o * 0.35;
+    this.glow.position.y = 0.55 + o * 1.25; this.bb.rotation.y = t * 1.6; this.bb.rotation.z = Math.sin(t * 2) * 0.15;
+    this.halo.material.opacity = 0.25 + o * 0.6; this.halo.scale.setScalar(1.6 + o * 1.2);
+    this.box.rotation.y = Math.sin(t * 0.5) * 0.5 + 0.6 + this.mx * 0.8;
+    this.rings[0].rotation.z = t * 0.4; this.rings[1].rotation.z = -t * 0.3;
+    this.sp.tick(t);
+  }
+}
+
+/* ---------------- story: cacao pod → powder → melted chocolate → bon-bon + live pistachios → box ---------------- */
+class Story extends View {
+  build() {
+    const s = this.scene; this.p = 0; this.camera.position.set(0, 1.6, 7.4); this.camera.lookAt(0, 0.2, 0);
+    this.root = new T.Group(); s.add(this.root);
+    this.buildPod(); this.buildBowl(); this.buildMould(); this.buildBox();
+    this.sh = blob(4.4, 0.7); this.sh.position.y = -1.46; s.add(this.sh);
+    this.sp = sparkles(50, 2.4, 0xffe2a0, 0.09); s.add(this.sp);
+  }
+  buildPod() {
+    const g = new T.Group(); this.root.add(g); this.pod = g;
+    const prof = []; for (let i = 0; i <= 40; i++) { const t = i / 40, y = -1.25 + t * 2.5; const r = 0.82 * Math.pow(Math.sin(Math.PI * t), 0.75) * (1 - 0.18 * t); prof.push(new T.Vector2(Math.max(0.001, r), y)); }
+    const ridge = geo => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + 0.07 * Math.pow(Math.abs(Math.cos(5 * a)), 3) + 0.02 * Math.sin(37 * a + p.getY(i) * 9); p.setX(i, x * k); p.setZ(i, z * k); } geo.computeVertexNormals(); return geo; };
+    const outer = new T.MeshPhysicalMaterial({ color: 0xb0561f, roughness: 0.55, clearcoat: 0.4, sheen: 0.6, sheenColor: new T.Color(0xf0a050) });
+    const inner = new T.MeshStandardMaterial({ color: 0xf3e4c8, roughness: 0.8, side: T.BackSide });
+    this.halves = [0, 1].map(k => {
+      const h = new T.Group(); g.add(h);
+      const geo = ridge(new T.LatheGeometry(prof, 36, k * Math.PI, Math.PI));
+      h.add(new T.Mesh(geo, outer)); h.add(new T.Mesh(geo, inner)); return h;
+    });
+    // beans (white pulp → roasted brown)
+    this.beans = []; const bg = new T.SphereGeometry(0.17, 20, 14); bg.scale(1, 1.35, 0.8);
+    for (let i = 0; i < 12; i++) {
+      const m = new T.Mesh(bg, new T.MeshPhysicalMaterial({ color: 0xf4ead6, roughness: 0.45, clearcoat: 0.5 }));
+      const col = i % 3 - 1, row = Math.floor(i / 3); m.userData.home = new T.Vector3(col * 0.26, -0.75 + row * 0.5, (i % 2) * 0.05);
+      const a = i / 12 * Math.PI * 2; m.userData.fly = new T.Vector3(Math.cos(a) * 1.75, -0.2 + Math.sin(a * 2) * 0.6, Math.sin(a) * 0.8 + 0.4);
+      g.add(m); this.beans.push(m);
+    }
+    // cocoa powder
+    const n = 900, pg = new T.BufferGeometry(), arr = new Float32Array(n * 3); this.pw = { n, start: [], end: [], d: [] };
+    for (let i = 0; i < n; i++) { this.pw.start.push(i % 12, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3); const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 1.2; this.pw.end.push(Math.cos(a) * r, -0.25, Math.sin(a) * r * 0.6); this.pw.d.push(rnd()); }
+    pg.setAttribute('position', new T.BufferAttribute(arr, 3));
+    const pt = D.createElement('canvas'); pt.width = pt.height = 32; const c2 = pt.getContext('2d'); const gr = c2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(120,64,34,1)'); gr.addColorStop(1, 'rgba(90,45,20,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 32, 32);
+    this.powder = new T.Points(pg, new T.PointsMaterial({ map: new T.CanvasTexture(pt), size: 0.09, transparent: true, depthWrite: false, color: 0xb07040 })); this.root.add(this.powder);
+  }
+  buildBowl() {
+    const g = new T.Group(); this.root.add(g); this.bowl = g; g.position.y = -0.5;
+    const prof = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI / 2; prof.push(new T.Vector2(0.3 + Math.sin(a) * 1.25, -Math.cos(a) * 0.95)); }
+    prof.unshift(new T.Vector2(0, -0.95)); prof.push(new T.Vector2(1.6, 0.02));
+    const bowl = new T.Mesh(new T.LatheGeometry(prof, 64), new T.MeshPhysicalMaterial({ color: 0xf2e8d8, roughness: 0.25, clearcoat: 1, side: T.DoubleSide })); g.add(bowl);
+    const rim = new T.Mesh(new T.TorusGeometry(1.58, 0.035, 10, 96), new T.MeshPhysicalMaterial({ color: 0xe6c277, metalness: 1, roughness: 0.25 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.02; g.add(rim);
+    // chocolate surface: polar grid displaced each frame (swirl)
+    const R = 24, S = 72, P = [], I = [];
+    for (let r = 0; r <= R; r++) for (let k = 0; k < S; k++) { const rr = r / R, a = k / S * Math.PI * 2; P.push(Math.cos(a) * rr, 0, Math.sin(a) * rr); }
+    for (let r = 0; r < R; r++) for (let k = 0; k < S; k++) { const a = r * S + k, b = r * S + (k + 1) % S, c = a + S, d = b + S; I.push(a, b, c, b, d, c); }
+    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); sg.setIndex(I); sg.computeVertexNormals();
+    this.surf = new T.Mesh(sg, choc(0x4a2412, { roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03 })); g.add(this.surf); this.surfR = { R, S };
+    // spatula
+    const sp = new T.Group(); g.add(sp); this.spat = sp;
+    const wood = new T.MeshStandardMaterial({ color: 0xc9a06a, roughness: 0.6 });
+    const stick = new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 2.4, 12), wood); stick.position.y = 1.0; sp.add(stick);
+    const head = new T.Mesh(new T.SphereGeometry(0.22, 16, 10), wood); head.scale.set(1, 0.35, 0.7); head.position.y = -0.15; sp.add(head);
+    sp.rotation.z = 0.5;
+    // melting chunks
+    this.chunks = []; const cg = new T.BoxGeometry(0.32, 0.12, 0.26);
+    for (let i = 0; i < 7; i++) { const m = new T.Mesh(cg, choc(0x5b2f18, { roughness: 0.4 })); const a = i / 7 * 6.28; m.userData.a = a; m.userData.r = 0.4 + rnd() * 0.7; m.rotation.set(rnd(), rnd() * 6, rnd() * 0.5); g.add(m); this.chunks.push(m); }
+  }
+  buildMould() {
+    const g = new T.Group(); this.root.add(g); this.mould = g; g.position.y = -0.45;
+    // coloured bon-bon shell (hemisphere cup) and the pistachio cream rising in it
+    const shell = new T.Mesh(new T.SphereGeometry(1.0, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), choc(0x1e88a8, { side: T.DoubleSide, roughness: 0.18 })); g.add(shell);
+    const lip = new T.Mesh(new T.TorusGeometry(1.0, 0.06, 12, 80), choc(0x2a160c)); lip.rotation.x = Math.PI / 2; g.add(lip);
+    this.cream = new T.Mesh(new T.CircleGeometry(1, 64), choc(0x9fbf55, { roughness: 0.35, clearcoat: 0.6 })); this.cream.rotation.x = -Math.PI / 2; g.add(this.cream);
+    // piping bag
+    const bag = new T.Mesh(new T.ConeGeometry(0.38, 1.1, 32, 1, true), new T.MeshPhysicalMaterial({ color: 0xf4ead2, roughness: 0.3, transmission: 0, opacity: 0.92, transparent: true, side: T.DoubleSide }));
+    bag.rotation.x = Math.PI; bag.position.y = 2.55; g.add(bag); this.bag = bag;
+    this.drops = [0, 1, 2].map(() => { const d = new T.Mesh(new T.SphereGeometry(0.09, 14, 10), choc(0x9fbf55)); d.scale.y = 1.4; g.add(d); return d; });
+    // live pistachios
+    this.pist = [];
+    const kG = new T.SphereGeometry(0.2, 24, 16); kG.scale(1, 0.72, 1.45);
+    const kc = []; for (let i = 0; i < kG.attributes.position.count; i++) { const z = kG.attributes.position.getZ(i) / 0.29, y = kG.attributes.position.getY(i); const c = new T.Color(0x8db33a).lerp(new T.Color(0x7a3550), Math.max(0, y * 3.5 - 0.1) * 0.5 + Math.max(0, -z) * 0.25); kc.push(c.r, c.g, c.b); }
+    kG.setAttribute('color', new T.Float32BufferAttribute(kc, 3));
+    const kM = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, clearcoat: 0.3 });
+    const shG = new T.SphereGeometry(0.235, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); shG.scale(1, 0.62, 1.5);
+    const shM = new T.MeshStandardMaterial({ color: 0xe9d6b0, roughness: 0.7, side: T.DoubleSide });
+    for (let i = 0; i < 5; i++) {
+      const p = new T.Group(); const k = new T.Mesh(kG, kM); p.add(k);
+      const top = new T.Group(), bot = new T.Group(); top.add(new T.Mesh(shG, shM)); const bm = new T.Mesh(shG, shM); bm.rotation.x = Math.PI; bot.add(bm);
+      top.position.z = -0.3; top.children[0].position.z = 0.3; bot.position.z = -0.3; bot.children[0].position.z = 0.3;   // hinge at the back
+      p.add(top, bot); p.userData = { top, bot, ph: i * 1.3, a: i / 5 * Math.PI * 2 + 0.3 };
+      g.add(p); this.pist.push(p);
+    }
+  }
+  buildBox() {
+    const g = new T.Group(); this.root.add(g); this.boxg = g; g.position.y = -1.17;
+    const brown = choc(0x3b2216, { roughness: 0.45, clearcoat: 0.6 }), gold = new T.MeshPhysicalMaterial({ color: 0xe6c277, metalness: 1, roughness: 0.22 });
+    const base = new T.Mesh(new T.BoxGeometry(2.9, 0.55, 1.6), brown); g.add(base);
+    const edge = new T.Mesh(new T.BoxGeometry(2.96, 0.05, 1.66), gold); edge.position.y = 0.23; g.add(edge);
+    const cols = [0xc2185b, 0x1e88a8, 0xc9a227, 0x8fae3e, 0x4a2a1a, 0xefe3c8, 0xc2185b, 0x6a3fa0];
+    this.balls = cols.map((c, i) => { const m = new T.Mesh(new T.SphereGeometry(0.27, 32, 20), choc(c, { roughness: 0.16 })); m.scale.y = 0.8; m.userData.home = new T.Vector3(-1.05 + (i % 4) * 0.7, 0.2, i < 4 ? -0.36 : 0.36); g.add(m); return m; });
+    const lid = new T.Group(); g.add(lid); this.lidg = lid;
+    const lm = new T.Mesh(new T.BoxGeometry(3.05, 0.32, 1.75), [brown, brown, null, brown, brown, brown]);
+    // top face with the brand name
+    const c = D.createElement('canvas'); c.width = 1024; c.height = 600; const x = c.getContext('2d');
+    x.fillStyle = '#3b2216'; x.fillRect(0, 0, 1024, 600); x.strokeStyle = '#c99a45'; x.lineWidth = 8; x.strokeRect(24, 24, 976, 552);
+    x.fillStyle = '#e6c277'; x.textAlign = 'center'; x.font = '700 92px "Playfair Display", Georgia, serif'; x.fillText((W.MAVI && W.MAVI.brand && W.MAVI.brand()) || 'Bloom & Cacao', 440, 300);
+    const tt = new T.CanvasTexture(c); tt.colorSpace = T.SRGBColorSpace; this.lidTex = tt; this.lidCanvas = c;
+    lm.material[2] = new T.MeshStandardMaterial({ map: tt, roughness: 0.7, metalness: 0 }); lid.add(lm);
+    const r1 = new T.Mesh(new T.BoxGeometry(0.22, 0.34, 1.8), gold); r1.position.x = 1.0; lid.add(r1);
+    const r2 = new T.Mesh(new T.BoxGeometry(3.1, 0.34, 0.2), gold); r2.position.z = 0.5; lid.add(r2);
+    const loop = new T.TorusGeometry(0.28, 0.07, 12, 32); this.bow = new T.Group(); lid.add(this.bow); this.bow.position.set(1.0, 0.3, 0.5);
+    [-1, 1].forEach(k => { const b = new T.Mesh(loop, gold); b.position.set(0.26 * k, 0.08, 0); b.rotation.set(-0.45, 0, 0.55 * k); b.scale.set(1, 0.7, 1); this.bow.add(b); });
+    const kn = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), gold); this.bow.add(kn);
+    if (D.fonts && D.fonts.ready) D.fonts.ready.then(() => { x.fillStyle = '#3b2216'; x.fillRect(40, 190, 760, 170); x.fillStyle = '#e6c277'; x.fillText((W.MAVI && W.MAVI.brand && W.MAVI.brand()) || 'Bloom & Cacao', 440, 300); tt.needsUpdate = true; });
+  }
+  update(t, dt) {
+    const target = (W.MAVI && typeof W.MAVI.storyP === 'number') ? W.MAVI.storyP : 0;
+    this.p += (target - this.p) * Math.min(1, dt * 4); const p = this.p;
+    this.root.rotation.y = this.mx * 0.4; this.root.rotation.x = this.my * 0.12;
+    // 1. pod
+    const podIn = 1 - ss(0.3, 0.36, p); this.pod.visible = podIn > 0.01;
+    if (this.pod.visible) {
+      const open = ss(0.13, 0.22, p), fly = ss(0.17, 0.27, p), crush = ss(0.26, 0.33, p);
+      this.pod.position.y = 0.15 + Math.sin(t * 1.2) * 0.08; this.pod.rotation.y = t * 0.45 * (1 - open) + open * 0.6; this.pod.rotation.z = 0.25 * (1 - open);
+      this.halves[0].position.x = open * 0.9; this.halves[0].rotation.z = -open * 0.5; this.halves[1].position.x = -open * 0.9; this.halves[1].rotation.z = open * 0.5;
+      this.halves.forEach(h => { h.scale.setScalar(1 - ss(0.25, 0.32, p)); });
+      this.beans.forEach((b, i) => {
+        const d = b.userData, f = ss(0.17 + i * 0.006, 0.27 + i * 0.006, p);
+        b.position.lerpVectors(d.home, d.fly, f); b.position.y += Math.sin(t * 2 + i) * 0.05 * f;
+        b.rotation.set(t * (0.5 + i * 0.05) * f, i, t * 0.7 * f);
+        b.material.color.set(0xf4ead6).lerp(new T.Color(0x6b3a1f), ss(0.2, 0.3, p));
+        const sc = (1 - crush) * (open > 0.02 || fly > 0 ? 1 : 0.0001); b.scale.setScalar(Math.max(0.0001, sc)); b.visible = open > 0.02;
+      });
+      this.pod.scale.setScalar(podIn);
+    }
+    // powder: from the beans down into the bowl
+    const pv = ss(0.25, 0.28, p) * (1 - ss(0.4, 0.45, p)); this.powder.visible = pv > 0.01;
+    if (this.powder.visible) {
+      const a = this.powder.geometry.attributes.position.array, P = this.pw; this.powder.material.opacity = pv;
+      for (let i = 0; i < P.n; i++) {
+        const b = this.beans[P.start[i * 4]], d = P.d[i], f = ss(0.27 + d * 0.06, 0.37 + d * 0.06, p);
+        const sx = b.position.x + this.pod.position.x + P.start[i * 4 + 1], sy = b.position.y + this.pod.position.y + P.start[i * 4 + 2], sz = b.position.z + P.start[i * 4 + 3];
+        a[i * 3] = lerp(sx, P.end[i * 3], f) + Math.sin(t * 3 + d * 40) * 0.04 * (1 - f); a[i * 3 + 1] = lerp(sy, P.end[i * 3 + 1] - 0.55, f) + Math.sin(f * Math.PI) * 0.5; a[i * 3 + 2] = lerp(sz, P.end[i * 3 + 2], f);
+      }
+      this.powder.geometry.attributes.position.needsUpdate = true;
+    }
+    // 2. bowl of melting / tempering chocolate
+    const bowlIn = ss(0.24, 0.32, p) * (1 - ss(0.5, 0.56, p)); this.bowl.visible = bowlIn > 0.01;
+    if (this.bowl.visible) {
+      this.bowl.scale.setScalar(0.4 + bowlIn * 0.6); this.bowl.position.x = -ss(0.5, 0.56, p) * 3;
+      const melt = ss(0.3, 0.46, p), level = -0.8 + melt * 0.62;
+      const pos = this.surf.geometry.attributes.position, { R, S } = this.surfR;
+      for (let r = 0; r <= R; r++) { const rr = r / R, rad = (0.3 + Math.sin(Math.acos(Math.min(1, Math.max(-1, -level / 0.95)))) * 1.25) * rr;
+        for (let k = 0; k < S; k++) { const a = k / S * Math.PI * 2, i = r * S + k; const sw = a + rr * 3.2 - t * 1.6;
+          pos.setXYZ(i, Math.cos(a) * rad, level + Math.sin(sw * 3) * 0.035 * rr * (1 - rr) * 4 + Math.sin(t * 2 + rr * 9) * 0.01, Math.sin(a) * rad); } }
+      pos.needsUpdate = true; this.surf.geometry.computeVertexNormals();
+      this.spat.position.set(Math.cos(t * 1.6) * 0.55, level + 0.05, Math.sin(t * 1.6) * 0.45); this.spat.rotation.y = -t * 1.6;
+      this.chunks.forEach((c, i) => { const f = ss(0.29 + i * 0.012, 0.42 + i * 0.012, p); const a = c.userData.a + t * 0.8;
+        c.position.set(Math.cos(a) * c.userData.r, lerp(1.6, level, Math.min(1, f * 1.6)), Math.sin(a) * c.userData.r * 0.7); c.scale.setScalar(Math.max(0.001, 1 - ss(0.5, 1, f))); c.rotation.y += dt; });
+    }
+    // 3. filling the bon-bon + live pistachios
+    const mIn = ss(0.5, 0.58, p) * (1 - ss(0.74, 0.8, p)); this.mould.visible = mIn > 0.01;
+    if (this.mould.visible) {
+      this.mould.scale.setScalar(0.5 + mIn * 0.5); this.mould.position.x = (1 - ss(0.5, 0.58, p)) * 2.5 - ss(0.74, 0.8, p) * 2.5;
+      this.mould.rotation.y = Math.sin(t * 0.6) * 0.2;
+      const fill = ss(0.55, 0.72, p), lv = -0.92 + fill * 0.8, rr = Math.sqrt(Math.max(0, 1 - lv * lv));
+      this.cream.position.y = lv; this.cream.scale.setScalar(Math.max(0.001, rr * 0.98)); this.cream.visible = fill > 0.01;
+      this.bag.position.y = 2.4 + Math.sin(t * 3) * 0.05; this.bag.scale.y = 1 - fill * 0.25;
+      this.drops.forEach((d, i) => { const ph = (t * 1.3 + i / 3) % 1; d.position.set(0, lerp(1.85, lv + 0.05, ph * ph), 0); d.visible = fill < 0.995 && fill > 0.001; d.scale.setScalar(1 - ph * 0.3); });
+      this.pist.forEach((q, i) => {
+        const u = q.userData, a = u.a + t * 0.35, hop = Math.abs(Math.sin(t * 2.6 + u.ph));
+        q.position.set(Math.cos(a) * 1.85, -0.75 + hop * 0.55, Math.sin(a) * 1.0 + 0.4);
+        q.rotation.set(Math.sin(t * 3 + u.ph) * 0.2, -a + Math.PI / 2, Math.sin(t * 2.6 + u.ph) * 0.25);
+        const sq = 1 + (1 - hop) * 0.25; q.scale.set(1.25 * sq, 1.25 / sq, 1.25);        // squash on landing
+        const chat = 0.25 + 0.55 * Math.max(0, Math.sin(t * 5 + u.ph * 2));            // shells open & close
+        u.top.rotation.x = -chat; u.bot.rotation.x = chat * 0.35;
+      });
+    }
+    // 4. packing the box
+    const bIn = ss(0.74, 0.8, p); this.boxg.visible = bIn > 0.01;
+    if (this.boxg.visible) {
+      this.boxg.scale.setScalar(0.5 + bIn * 0.5); this.boxg.position.x = (1 - bIn) * 3; this.boxg.rotation.y = Math.sin(t * 0.5) * 0.25 - 0.15; this.boxg.rotation.x = 0.12;
+      this.balls.forEach((b, i) => { const f = ss(0.78 + i * 0.012, 0.83 + i * 0.012, p), e = f < 1 ? f : 1;
+        b.position.copy(b.userData.home); b.position.y += (1 - e) * 2.6 + Math.abs(Math.sin(e * Math.PI * 2)) * 0.12 * (1 - e); b.visible = f > 0.001; b.rotation.y = t + i; });
+      const lidF = ss(0.88, 0.94, p);
+      this.lidg.position.y = lerp(3.2, 0.45, lidF); this.lidg.visible = lidF > 0.001; this.lidg.rotation.z = (1 - lidF) * 0.3;
+      const bw = ss(0.93, 0.98, p); this.bow.scale.setScalar(Math.max(0.001, easeOutBack(bw))); this.bow.rotation.y = Math.sin(t * 2) * 0.1;
+    }
+    this.sp.tick(t); this.sp.visible = !LITE;
+  }
+}
+
+/* ---------------- bon-bon constructor: real 3D cut-away ---------------- */
+class Bonbon extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 2.3, 5.2); this.camera.lookAt(0, 0.45, 0);
+    this.stage = new T.Group(); s.add(this.stage);
+    this.cutL = new T.Plane(new T.Vector3(0, 0, -1), 0); this.cut = this.cutL.clone();   // stage-local cut; the stage turns so we see body + section
+    this.sh = blob(3, 0.7); this.sh.position.y = -0.4; s.add(this.sh);
+    this.rotY = 0; this.vel = 0; this.pop = 1; this.drag = null;
+    const c = this.canvas; c.style.touchAction = 'pan-y';
+    c.addEventListener('pointerdown', e => { this.drag = { x: e.clientX, r: this.rotY }; });
+    W.addEventListener('pointerup', () => { this.drag = null; });
+    W.addEventListener('pointermove', e => { if (this.drag) { this.rotY = this.drag.r + (e.clientX - this.drag.x) * 0.01; this.rotY = Math.max(-1.1, Math.min(1.1, this.rotY)); } });
+  }
+  sync(el) {
+    let cfg = {}; try { cfg = JSON.parse(el.dataset.cfg || '{}'); } catch (e) {}
+    const key = JSON.stringify(cfg); if (key === this.key) return; this.key = key;
+    this.changed = el.dataset.changed || 'shape'; this.cfg = cfg; this.rebuild(); this.anim = 0;
+  }
+  rebuild() {
+    const cfg = this.cfg, S = SET(), st = this.stage;
+    while (st.children.length) st.remove(st.children[0]);
+    const geo = bonbonGeo(cfg.shape || 'dome'), h = geo.boundingBox.max.y;
+    const main = new T.Group(); st.add(main); this.main = main; main.position.y = -0.35;
+    // outer coloured shell
+    const outer = bonbonMat(cfg); outer.clippingPlanes = [this.cut]; outer.side = T.FrontSide;
+    main.add(new T.Mesh(geo, outer));
+    const shellCol = (find(S.shells, cfg.shell) || { color: '#3b2216' }).color;
+    const l1 = (find(S.l1, cfg.l1) || { color: '#c98a3c' }).color, l2 = (find(S.l2, cfg.l2) || { color: '#cfe0b0' }).color;
+    // solids: [geometry, scale, extra clip planes, cap colour]
+    const inner = geo.clone(); const c = geo.boundingBox.getCenter(new T.Vector3());
+    const sc = 0.8; inner.translate(-c.x, -0.05, -c.z); inner.scale(sc, sc * 0.88, sc); inner.translate(c.x, 0.05 + h * 0.06, c.z);
+    this.split = h * 0.3;
+    this.l1Plane = new T.Plane(new T.Vector3(0, 1, 0), 0);    // l1 above the split
+    this.l1Ceil = new T.Plane(new T.Vector3(0, -1, 0), 99);   // lowered only while l1 "pours in"
+    this.l2Plane = new T.Plane(new T.Vector3(0, -1, 0), 0);   // l2 below the split
+    const solids = [[geo, [], shellCol, 1], [inner, [this.l2Plane], l2, 2], [inner, [this.l1Plane, this.l1Ceil], l1, 3]];
+    solids.forEach(([g, extra, col, ord]) => {
+      const planes = [this.cut].concat(extra);
+      const base = { depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: T.AlwaysStencilFunc, clippingPlanes: planes };
+      const back = new T.Mesh(g, new T.MeshBasicMaterial(Object.assign({}, base, { side: T.BackSide, stencilFail: T.IncrementWrapStencilOp, stencilZFail: T.IncrementWrapStencilOp, stencilZPass: T.IncrementWrapStencilOp })));
+      const front = new T.Mesh(g, new T.MeshBasicMaterial(Object.assign({}, base, { side: T.FrontSide, stencilFail: T.DecrementWrapStencilOp, stencilZFail: T.DecrementWrapStencilOp, stencilZPass: T.DecrementWrapStencilOp })));
+      back.renderOrder = front.renderOrder = ord * 2; main.add(back, front);
+      const cap = new T.Mesh(new T.PlaneGeometry(6, 6), new T.MeshPhysicalMaterial({ color: col, roughness: ord === 1 ? 0.5 : 0.62, clearcoat: ord === 1 ? 0.2 : 0.5, clearcoatRoughness: 0.3,
+        stencilWrite: true, stencilRef: 0, stencilFunc: T.NotEqualStencilFunc, stencilFail: T.ReplaceStencilOp, stencilZFail: T.ReplaceStencilOp, stencilZPass: T.ReplaceStencilOp }));
+      cap.renderOrder = ord * 2 + 1; cap.userData.cap = ord; cap.position.z = 0.0008 * ord; st.add(cap);
+    });
+    this.caps = st.children.filter(o => o.userData.cap);
+    const dc = (find(S.dust, cfg.dust) || {}).color; this.dust = dustFor(geo, dc, 110); if (this.dust) { this.dust.material.clippingPlanes = [this.cut]; main.add(this.dust); }
+    // two whole bon-bons floating behind
+    (this.back || []).forEach(b => this.scene.remove(b));
+    this.back = [-1, 1].map(k => { const b = wholeBonbon(cfg); b.scale.setScalar(0.45); b.position.set(k * 1.85, 1.35, -1.8); this.scene.add(b); return b; });
+  }
+  update(t, dt) {
+    if (!this.main) return;
+    this.anim = Math.min(1, (this.anim || 0) + dt * 1.3); const a = this.anim, ch = this.changed;
+    if (!this.drag) this.rotY += (Math.sin(t * 0.45) * 0.4 - this.rotY) * Math.min(1, dt * 1.5);
+    const bob = Math.sin(t * 1.4) * 0.06;
+    const pop = (ch === 'shape' || ch === 'color' || ch === 'finish' || ch === 'shell') ? easeOutBack(a) : 1;
+    this.stage.rotation.y = -0.62 + this.rotY; this.main.position.y = -0.35 + bob; this.main.scale.setScalar(1.1 * (0.6 + 0.4 * pop));
+    this.stage.updateMatrixWorld(true); this.cut.copy(this.cutL).applyMatrix4(this.stage.matrixWorld);
+    // layer planes follow the bon-bon; a freshly chosen layer "pours in" from below
+    const hW = new T.Vector3(0, this.split, 0).applyMatrix4(this.main.matrixWorld).y;
+    const floor = new T.Vector3(0, 0, 0).applyMatrix4(this.main.matrixWorld).y, top = new T.Vector3(0, 1.3, 0).applyMatrix4(this.main.matrixWorld).y;
+    this.l1Plane.constant = -hW; this.l2Plane.constant = hW; this.l1Ceil.constant = 99;
+    if (ch === 'l2') this.l2Plane.constant = lerp(floor, hW, ss(0, 1, a));
+    if (ch === 'l1') this.l1Ceil.constant = lerp(hW, top, ss(0, 1, a));
+    if (this.dust) { this.dust.position.y = ch === 'dust' ? (1 - easeOutBack(a)) * 1.2 : 0; }
+    this.back.forEach((b, i) => { b.rotation.y = t * 0.6 + i * 2; b.position.y = 1.15 + Math.sin(t * 1.1 + i * 3) * 0.08; });
+  }
+}
+const KINDS = { orb: Orb, story: Story, bonbon: Bonbon };
+
+/* ---------------- small live icons: one shared renderer, drawn into many canvases ---------------- */
+const ICON = 192;
+const iconScenes = new Map();
+function iconRenderer() {
+  if (iconR) return iconR;
+  const c = D.createElement('canvas'); iconR = makeRenderer(c, ICON, ICON); iconR.setPixelRatio(1); iconR.setSize(ICON, ICON, false);
+  iconR.userData = { env: makeEnv(iconR) }; return iconR;
+}
+function iconScene(key) {
+  let s = iconScenes.get(key); if (s) return s;
+  const r = iconRenderer(); s = new T.Scene(); s.environment = r.userData.env; lights(s);
+  const cam = new T.PerspectiveCamera(30, 1, 0.05, 30); s.userData.cam = cam;
+  const [kind, a, b, c] = key.split('|');
+  if (kind === 'bb') {          // glossy box bon-bon of a flavour colour
+    const g = new T.Group(); s.add(g);
+    const body = new T.Mesh(new T.SphereGeometry(0.8, 40, 28), choc(a, { roughness: 0.14 })); body.scale.y = 0.9; g.add(body);
+    const sw = new T.Mesh(new T.TorusGeometry(0.62, 0.05, 10, 60, Math.PI * 1.3), choc(new T.Color(a).lerp(new T.Color(0xffffff), 0.45), { roughness: 0.2 }));
+    sw.rotation.x = Math.PI / 2 - 0.5; sw.position.y = 0.32; g.add(sw);
+    cam.position.set(0, 1.0, 3.6); cam.lookAt(0, 0, 0);
+    s.userData.tick = t => { g.rotation.y = t * 0.9; g.position.y = Math.sin(t * 2) * 0.05; };
+  } else if (kind === 'shape') { // constructor shape button
+    const g = wholeBonbon({ shape: a, color: b, shell: c, finish: 'gloss', dust: 'none' }); s.add(g);
+    const bb = bonbonGeo(a).boundingBox; g.position.y = -(bb.max.y) / 2;
+    cam.position.set(0, 1.7, 3.6); cam.lookAt(0, 0, 0);
+    s.userData.tick = t => { g.rotation.y = t * 0.8; };
+  } else if (kind === 'cup') {  // kit cup: sauce / jam swirls, nuts and raisins jiggle
+    const g = new T.Group(); s.add(g);
+    const prof = [new T.Vector2(0, -0.6), new T.Vector2(0.55, -0.6), new T.Vector2(0.62, -0.55), new T.Vector2(0.78, 0.45), new T.Vector2(0.82, 0.5)];
+    const cup = new T.Mesh(new T.LatheGeometry(prof, 48), new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.38, side: T.DoubleSide, depthWrite: false }));
+    cup.renderOrder = 2; g.add(cup);
+    const rim = new T.Mesh(new T.TorusGeometry(0.8, 0.025, 8, 60), new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.7 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.48; g.add(rim);
+    const col = new T.Color(b);
+    const liquid = /sous|qiyom|malina|olcha|sauce|jam|karamel/.test(a) && !/^(pista|bodom|yongoq|mayiz)$/.test(a);
+    if (liquid) {
+      const body = new T.Mesh(new T.LatheGeometry([new T.Vector2(0, -0.58), new T.Vector2(0.56, -0.58), new T.Vector2(0.72, 0.2), new T.Vector2(0, 0.2)], 48), choc(col, { roughness: 0.2 })); g.add(body);
+      const sg = new T.CircleGeometry(0.72, 48, 0, Math.PI * 2); sg.rotateX(-Math.PI / 2); const surf = new T.Mesh(sg, choc(col, { roughness: 0.08, clearcoatRoughness: 0.02 })); surf.position.y = 0.2; g.add(surf);
+      const swirl = new T.Mesh(new T.TorusGeometry(0.4, 0.035, 8, 60, Math.PI * 1.4), choc(col.clone().lerp(new T.Color(0xffffff), 0.35), { roughness: 0.1 })); swirl.rotation.x = Math.PI / 2; swirl.position.y = 0.215; g.add(swirl);
+      const P0 = sg.attributes.position.array.slice();
+      s.userData.tick = t => { const p = sg.attributes.position; for (let i = 0; i < p.count; i++) { const x = P0[i * 3], z = P0[i * 3 + 2], r = Math.hypot(x, z); p.setY(i, Math.sin(r * 9 - t * 3) * 0.018 * r); } p.needsUpdate = true; sg.computeVertexNormals(); swirl.rotation.z = -t * 1.2; g.rotation.y = Math.sin(t * 0.8) * 0.3; };
+    } else {
+      const geoF = { pista: () => { const k = new T.SphereGeometry(0.13, 14, 10); k.scale(1, 0.75, 1.5); return k; }, bodom: () => { const k = new T.SphereGeometry(0.12, 14, 10); k.scale(0.75, 0.55, 1.7); return k; },
+        yongoq: () => { const k = new T.IcosahedronGeometry(0.15, 2); const p = k.attributes.position; for (let i = 0; i < p.count; i++) { const v = new T.Vector3().fromBufferAttribute(p, i); v.multiplyScalar(1 + 0.18 * Math.sin(v.x * 40) * Math.sin(v.z * 40)); p.setXYZ(i, v.x, v.y, v.z); } k.computeVertexNormals(); return k; },
+        mayiz: () => { const k = new T.IcosahedronGeometry(0.1, 2); const p = k.attributes.position; for (let i = 0; i < p.count; i++) { const v = new T.Vector3().fromBufferAttribute(p, i); v.multiplyScalar(1 + 0.15 * Math.sin(v.y * 70)); p.setXYZ(i, v.x, v.y * 0.8, v.z); } k.computeVertexNormals(); return k; } };
+      const geo = (geoF[a] || geoF.bodom)(); let mat;
+      if (a === 'pista') { const cl = []; for (let i = 0; i < geo.attributes.position.count; i++) { const y = geo.attributes.position.getY(i); const cc = new T.Color(0x8db33a).lerp(new T.Color(0x7a3550), Math.max(0, y * 6)); cl.push(cc.r, cc.g, cc.b); } geo.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); mat = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 0.3 }); }
+      else mat = new T.MeshPhysicalMaterial({ color: col, roughness: a === 'mayiz' ? 0.35 : 0.6, clearcoat: a === 'mayiz' ? 0.8 : 0.2 });
+      const n = 16, im = new T.InstancedMesh(geo, mat, n), seeds = []; g.add(im);
+      for (let i = 0; i < n; i++) { const ang = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.5; seeds.push([Math.cos(ang) * rr, -0.45 + (i / n) * 0.75, Math.sin(ang) * rr, rnd() * 6, rnd() * 6]); }
+      const o = new T.Object3D();
+      s.userData.tick = t => { seeds.forEach((q, i) => { const hop = Math.max(0, Math.sin(t * 3 + q[3])) * 0.06 * (q[1] > -0.05 ? 1 : 0.3); o.position.set(q[0], q[1] + hop, q[2]); o.rotation.set(q[3] + t * 0.3 * (i % 2 ? 1 : -1), q[4] + Math.sin(t + i) * 0.4, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.instanceMatrix.needsUpdate = true; g.rotation.y = t * 0.5; };
+    }
+    const sh = blob(2, 0.6); sh.position.y = -0.62; s.add(sh);
+    cam.position.set(0, 1.5, 3.3); cam.lookAt(0, -0.05, 0);
+  }
+  iconScenes.set(key, s); return s;
+}
+let lastIcon = 0;
+function drawIcons(t) {
+  if (t - lastIcon < (LITE ? 50 : 33)) return; lastIcon = t;
+  const groups = new Map();
+  icons.forEach(c => { if (vis.get(c) && c.isConnected) { const k = c.dataset.b3i; (groups.get(k) || groups.set(k, []).get(k)).push(c); } });
+  if (!groups.size) return;
+  const r = iconRenderer(), src = r.domElement;
+  groups.forEach((list, key) => {
+    let s; try { s = iconScene(key); } catch (e) { console.warn('icon', key, e); list.forEach(c => c.removeAttribute('data-b3i')); return; }
+    if (s.userData.tick) s.userData.tick(t / 1000);
+    r.render(s, s.userData.cam);
+    list.forEach(c => {
+      const w = Math.round(c.clientWidth * Math.min(2, W.devicePixelRatio || 1)) || 96;
+      if (c.width !== w) { c.width = c.height = w; }
+      const g = c.getContext('2d'); g.clearRect(0, 0, w, w); g.drawImage(src, 0, 0, w, w);
+      if (!c.classList.contains('on')) c.classList.add('on');
+    });
+  });
+}
+
+/* ---------------- loop ---------------- */
+let prev = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!now) return;
+  const dt = Math.min(0.05, (now - (prev || now)) / 1000); prev = now;
+  if (D.hidden) return;
+  const step = REDUCE ? dt * 0.25 : dt;
+  views.forEach(v => { try { v.frame(step); } catch (e) { console.warn(e); } });
+  drawIcons(REDUCE ? now * 0.25 : now);
+}

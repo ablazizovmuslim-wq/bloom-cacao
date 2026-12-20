@@ -73,7 +73,7 @@
     var s = $('#story'); if (!s) return;
     var top = s.offsetTop, h = s.offsetHeight - innerHeight, p = Math.max(0, Math.min(1, (y - top) / h));
     var idx = Math.min(3, Math.floor(p * 4));
-    $('#sbar').style.width = (p * 100) + '%';
+    $('#sbar').style.width = (p * 100) + '%'; M.storyP = p;
     if (idx !== lastIdx) {
       lastIdx = idx;
       $$('#scene svg').forEach(function (g, i) { g.classList.toggle('on', i === idx); });
@@ -98,13 +98,13 @@
       '<div class="cells" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' +
       Array.apply(null, Array(box.size)).map(function (_, i) {
         var f = box.cells[i] && M.findIn(s.flavors, box.cells[i]);
-        return '<button type="button" class="cell" data-cell="' + i + '" aria-label="' + (f ? esc(tl(f.name)) : String(i + 1)) + '">' + (f ? '<span class="bb" style="--c:' + f.color + '"></span>' : '') + '</button>';
+        return '<button type="button" class="cell" data-cell="' + i + '" aria-label="' + (f ? esc(tl(f.name)) : String(i + 1)) + '">' + (f ? '<span class="bb" style="--c:' + f.color + '"><canvas class="b3i" data-b3i="bb|' + f.color + '" aria-hidden="true"></canvas></span>' : '') + '</button>';
       }).join('') + '</div>' +
       '<div class="lid" aria-hidden="true"><div class="rib-v"></div><div class="rib-h"></div><svg class="bow" viewBox="0 0 110 70"><path d="M55 35 C30 0 0 8 8 30 C14 46 44 42 55 35 C66 42 96 46 102 30 C110 8 80 0 55 35Z" fill="' + rib + '" stroke="rgba(0,0,0,.25)"/><circle cx="55" cy="35" r="9" fill="' + rib + '" stroke="rgba(0,0,0,.3)"/></svg><div class="brand2">' + esc(M.brand()) + '</div></div></div>' +
       '<p class="hint" aria-live="polite">' + (full ? '✦ ' + t('box_ready') : t('box_fill', box.size - filled)) + '</p></div>' +
       '<div class="panel"><h2 class="h2 serif">' + t('box_title') + '</h2><p class="hint">' + t('box_lead') + '</p>' +
       '<div><p class="lab">' + t('box_size') + '</p><div class="opts">' + s.boxSizes.map(function (n) { return '<button type="button" class="opt' + (n === box.size ? ' on' : '') + '" data-size="' + n + '">' + n + ' ' + t('pcs') + '</button>'; }).join('') + '</div></div>' +
-      '<div><p class="lab">' + t('box_flavors') + '</p><div class="palette">' + s.flavors.map(function (f) { return '<button type="button" class="pal" data-fl="' + f.id + '"><span class="bb" style="--c:' + f.color + '"></span>' + esc(tl(f.name)) + '</button>'; }).join('') + '</div></div>' +
+      '<div><p class="lab">' + t('box_flavors') + '</p><div class="palette">' + s.flavors.map(function (f) { return '<button type="button" class="pal" data-fl="' + f.id + '"><span class="bb" style="--c:' + f.color + '"><canvas class="b3i" data-b3i="bb|' + f.color + '" aria-hidden="true"></canvas></span>' + esc(tl(f.name)) + '</button>'; }).join('') + '</div></div>' +
       '<div><p class="lab">' + t('box_ribbon') + '</p><div class="opts">' + s.ribbons.map(function (r) { return '<button type="button" class="swatch' + (r.id === box.ribbon ? ' on' : '') + '" data-rib="' + r.id + '" style="background:' + r.color + '" aria-label="' + r.id + '"></button>'; }).join('') + '</div></div>' +
       '<div><p class="lab">' + t('box_pack') + '</p><div class="opts">' + s.packaging.map(function (p) { return '<button type="button" class="opt' + (p.id === box.pack ? ' on' : '') + '" data-pack="' + p.id + '">' + esc(tl(p.name)) + (p.price ? ' +' + M.fmt(p.price) : '') + '</button>'; }).join('') + '</div></div>' +
       '<div class="opts"><button type="button" class="opt" data-rand>🎲 ' + t('box_random') + '</button><button type="button" class="opt" data-clear>↺ ' + t('box_clear') + '</button></div>' +
@@ -373,7 +373,7 @@
           '<div class="kin"><h3 class="serif">' + esc(tl(k.name)) + '</h3><p class="hint">' + esc(tl(k.items)) + '</p>' +
           sel.map(function (cid, i) {
             var it = M.findIn(s.cupItems, cid) || s.cupItems[0];
-            return '<div class="cuprow"><div class="cupic">' + cupSvg(it.color, i) + '<small>' + t('cup_n', i + 1) + '</small></div><div class="opts">' +
+            return '<div class="cuprow"><div class="cupic"><span class="cupwrap">' + cupSvg(it.color, i) + '<canvas class="b3i" data-b3i="cup|' + esc(it.id) + '|' + esc(it.color) + '" aria-hidden="true"></canvas></span>' + '<small>' + t('cup_n', i + 1) + '</small></div><div class="opts">' +
               s.cupItems.map(function (x) { return '<button type="button" class="opt sm' + (x.id === cid ? ' on' : '') + '" data-kit="' + k.id + '" data-cup="' + i + '" data-item="' + x.id + '"><i class="dot" style="background:' + x.color + '"></i>' + esc(tl(x.name)) + (x.price ? ' +' + M.fmt(x.price / 1000) + 'k' : '') + '</button>'; }).join('') + '</div></div>';
           }).join('') +
           '<button type="button" class="opt sm kdeart' + (dear ? ' on' : '') + '" data-dear="' + k.id + '" aria-pressed="' + dear + '">' + (dear ? '✓ ' : '+ ') + '💝 ' + t('kit_dear') + ' <small>(' + t('kit_dear_free') + ')</small></button>' +
@@ -404,11 +404,11 @@
         return '<button type="button" class="opt' + (x.id === bbSel[key] ? ' on' : '') + '" data-bb="' + key + '" data-v="' + x.id + '"><i class="dot" style="background:' + x.color + '"></i>' + esc(tl(x.name)) + '</button>'; }).join('') + '</div></div>';
     };
     var shapeBtns = '<div><p class="lab">' + t('bb_shape') + '</p><div class="shapes">' + (b.shapes || []).map(function (x) {
-      return '<button type="button" class="shp' + (x.id === bbSel.shape ? ' on' : '') + '" data-bb="shape" data-v="' + x.id + '">' + M.bonbonSvg({ shape: x.id, color: bbSel.color, finish: 'gloss', shell: bbSel.shell, dust: 'none' }, 46, 'whole') + '<span>' + esc(tl(x.name)) + '</span></button>'; }).join('') + '</div></div>';
+      return '<button type="button" class="shp' + (x.id === bbSel.shape ? ' on' : '') + '" data-bb="shape" data-v="' + x.id + '">' + '<span class="shpic">' + M.bonbonSvg({ shape: x.id, color: bbSel.color, finish: 'gloss', shell: bbSel.shell, dust: 'none' }, 46, 'whole') + '<canvas class="b3i" data-b3i="shape|' + esc(x.id) + '|' + esc(bbSel.color) + '|' + esc(bbSel.shell) + '" aria-hidden="true"></canvas></span><span>' + esc(tl(x.name)) + '</span></button>'; }).join('') + '</div></div>';
     var colorBtns = '<div><p class="lab">' + t('bb_color') + '</p><div class="opts">' + (b.colors || []).map(function (x) {
       var c = x.color || (M.findIn(b.shells, bbSel.shell) || {}).color;
       return '<button type="button" class="swatch' + (x.id === bbSel.color ? ' on' : '') + '" data-bb="color" data-v="' + x.id + '" style="background:radial-gradient(circle at 35% 30%,#fff 0 8%,' + c + ' 35%)" title="' + esc(tl(x.name)) + '" aria-label="' + esc(tl(x.name)) + '"></button>'; }).join('') + '</div></div>';
-    el.innerHTML = '<div class="builder"><div class="stage2"><div class="bbstage' + (changed ? ' pour-' + changed : '') + '"><div class="bbback">' + M.bonbonSvg(bbSel, 150, 'whole') + M.bonbonSvg(bbSel, 150, 'whole') + '</div><div class="bbcut">' + M.bonbonSvg(bbSel, 320, 'cut', true) + '</div></div>' +
+    el.innerHTML = '<div class="builder"><div class="stage2"><div class="bbstage' + (changed ? ' pour-' + changed : '') + '" data-b3d="bonbon" data-changed="' + esc(changed || '') + '" data-cfg="' + esc(JSON.stringify({ shape: bbSel.shape, color: bbSel.color, finish: bbSel.finish, shell: bbSel.shell, l1: bbSel.l1, l2: bbSel.l2, dust: bbSel.dust })) + '"><div class="bbback">' + M.bonbonSvg(bbSel, 150, 'whole') + M.bonbonSvg(bbSel, 150, 'whole') + '</div><div class="bbcut">' + M.bonbonSvg(bbSel, 320, 'cut', true) + '</div></div>' +
       '<p class="hint">' + esc(M.lineSub(Object.assign({ type: 'bonbon' }, bbSel))) + '</p></div>' +
       '<div class="panel"><h2 class="h2 serif gold">' + t('bb_title') + '</h2><p class="hint">' + t('bb_lead') + '</p>' +
       shapeBtns + colorBtns + grp('finish', b.finishes || [], 'bb_finish') + grp('shell', b.shells, 'bb_shell') + grp('l1', b.l1, 'bb_l1') + grp('l2', b.l2, 'bb_l2') + grp('dust', b.dust, 'bb_dust') +

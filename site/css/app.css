@@ -895,3 +895,23 @@ main > section:not(.hero),footer.foot{content-visibility:auto;contain-intrinsic-
 html.seen .brand .ch{animation-delay:calc(.2s + var(--i)*.05s)}
 html.seen #loader{display:none}
 html.still #loader .llogo path{stroke-dashoffset:0;animation:none}html.still #loader .llogo circle{opacity:1;transform:none;animation:none}
+/* ---- live 3D (js/b3d.js) ---- */
+.b3i{display:none;pointer-events:none}
+html.b3d .b3i{display:block}
+.b3c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scene.has3d>svg{display:none}
+.aiorb.has3d{width:210px;height:210px;margin:0 auto 4px}
+.aiorb.has3d span{display:none}
+.bbstage.has3d>.bbback,.bbstage.has3d>.bbcut{display:none}
+.bbstage.has3d{cursor:grab;width:min(480px,100%)}
+.bbstage.has3d:active{cursor:grabbing}
+.bb{position:relative}
+.bb>.b3i{position:absolute;left:-16%;top:-16%;width:132%;height:132%}
+html.b3d .bb:has(>.b3i.on){background:none!important;box-shadow:none!important}
+.shpic{position:relative;display:block;width:46px;height:46px}
+.shpic>.b3i{position:absolute;left:-12px;top:-12px;width:70px;height:70px}
+html.b3d .shpic:has(>.b3i.on)>svg{visibility:hidden}
+.cupwrap{position:relative;display:block;width:54px;height:54px}
+.cupwrap>.b3i{position:absolute;left:-10px;top:-12px;width:74px;height:74px}
+html.b3d .cupwrap:has(>.b3i.on)>svg{visibility:hidden}
+@media (max-width:700px){.aiorb.has3d{width:170px;height:170px}}
