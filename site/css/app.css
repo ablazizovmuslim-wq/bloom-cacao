@@ -188,15 +188,15 @@ body[data-mode=day] .bayram p,body[data-mode=day] .cd small{color:#7a5a38}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 
 /* story */
-.story{height:420vh;background:linear-gradient(180deg,#1a0c07,#2e1810 50%,#1a0c07);color:#f4e7c6}
-.story .sticky{position:sticky;top:0;height:100vh;display:flex;align-items:center;overflow:hidden}
+.story{height:auto;padding:30px 0;background:linear-gradient(180deg,#1a0c07,#2e1810 50%,#1a0c07);color:#f4e7c6}
+.story .sticky{position:relative;min-height:min(100vh,760px);display:flex;align-items:center;overflow:hidden}
 .storyin{width:100%;max-width:1180px;margin:0 auto;padding:80px max(4vw,16px) 40px;display:flex;flex-wrap:wrap;align-items:center;gap:50px}
 .scene{flex:1 1 380px;aspect-ratio:1;max-width:480px;max-height:62vh;position:relative}
 .scene svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transform:scale(.9) rotate(-4deg);transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1)}
 .scene svg.on{opacity:1;transform:none}
 .stext{flex:1 1 380px}
 .stext h2{margin:0 0 20px;font-size:clamp(34px,5vw,52px);line-height:1.05}
-.sstep{padding:14px 0 14px 22px;border-left:2px solid rgba(230,194,119,.2);opacity:.35;transition:opacity .5s,border-color .5s,transform .5s}
+.sstep{cursor:pointer;padding:14px 0 14px 22px;border-left:2px solid rgba(230,194,119,.2);opacity:.35;transition:opacity .5s,border-color .5s,transform .5s}
 .sstep.on{opacity:1;border-color:var(--gold);transform:translateX(8px)}
 .sstep h3{margin:0 0 4px;font-size:22px;color:#f6e6bb}
 .sstep p{margin:0;color:#d4c095}

@@ -405,7 +405,8 @@ class Story extends View {
   }
   update(t, dt) {
     const target = (W.MAVI && typeof W.MAVI.storyP === 'number') ? W.MAVI.storyP : 0;
-    this.p += (target - this.p) * Math.min(1, dt * 4); const p = this.p;
+    if (target < this.p - 0.3) this.p = target;              // loop restarts: jump back to the pod
+    this.p += (target - this.p) * Math.min(1, dt * 5); const p = this.p;
     this.root.rotation.y = this.mx * 0.4; this.root.rotation.x = this.my * 0.12;
     // 1. pod
     const podIn = 1 - ss(0.3, 0.36, p); this.pod.visible = podIn > 0.01;

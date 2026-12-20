@@ -68,20 +68,33 @@
     I18N.apply($('#story'));
     storyScroll(scrollY);
   };
-  var lastIdx = -1;
-  function storyScroll(y) {
-    var s = $('#story'); if (!s) return;
-    var top = s.offsetTop, h = s.offsetHeight - innerHeight, p = Math.max(0, Math.min(1, (y - top) / h));
-    var idx = Math.min(3, Math.floor(p * 4));
-    $('#sbar').style.width = (p * 100) + '%'; M.storyP = p;
+  // The story plays by itself (no scrolling needed): 4 steps × 6 s, looping while it is on screen.
+  // Tapping a step jumps there.
+  var lastIdx = -1, STEP = 6, storyT = 0, storyOn = false, storyPrev = 0;
+  function storyShow(p) {
+    var idx = Math.min(3, Math.floor(p * 4)); M.storyP = p;
+    var bar = $('#sbar'); if (bar) bar.style.width = (p * 100) + '%';
     if (idx !== lastIdx) {
       lastIdx = idx;
       $$('#scene svg').forEach(function (g, i) { g.classList.toggle('on', i === idx); });
       $$('#steps .sstep').forEach(function (g, i) { g.classList.toggle('on', i === idx); });
     }
   }
-  var prevScroll = FX.onScroll;
-  FX.onScroll = function (y) { if (prevScroll) prevScroll(y); storyScroll(y); };
+  function storyScroll() { storyShow((storyT % (STEP * 4)) / (STEP * 4)); }
+  (function storyLoop(now) {
+    requestAnimationFrame(storyLoop);
+    var dt = Math.min(0.1, ((now || 0) - storyPrev) / 1000); storyPrev = now || 0;
+    if (!storyOn || document.hidden) return;
+    storyT += dt; storyScroll();
+  })();
+  if ('IntersectionObserver' in window) setTimeout(function () {
+    var st = $('#story'); if (!st) return;
+    new IntersectionObserver(function (es) { storyOn = es[0].isIntersecting; }, { threshold: 0.25 }).observe(st);
+    st.addEventListener('click', function (e) {
+      var b = e.target.closest('.sstep'); if (!b) return;
+      var i = $$('#steps .sstep').indexOf(b); if (i >= 0) { storyT = i * STEP + 0.01; storyScroll(); }
+    });
+  }, 0);
 
   /* ---------------- box builder ---------------- */
   var box = M.store('mavi_box') || { size: 9, cells: [], ribbon: 'gold', pack: 'std' };
@@ -335,15 +348,15 @@
     var started = false, revealed = false, prize = null, down = false;
     var scratchAt = function (e) {
       var rr = cv.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
-      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
     };
     var check = function () {
       if (revealed || !prize) return;
       var d = g.getImageData(0, 0, cv.width, cv.height).data, n = 0;
-      for (var i = 3; i < d.length; i += 64) if (d[i] === 0) n++;
-      if (n / (d.length / 64) > .45) {
+      for (var i = 3; i < d.length; i += 64) if (d[i] < 40) n++;
+      if (n / (d.length / 64) > .4) {
         revealed = true; cv.style.transition = 'opacity .6s'; cv.style.opacity = 0;
-        if (prize.none) { $('#scratchWon').innerHTML = '<b>' + t('scratch_locked') + '</b>'; return; }
+        if (prize.none) { $('#scratchWon').innerHTML = '<b>' + t('scratch_locked') + '</b>'; $('#scratchWon').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
         var rr = box.getBoundingClientRect(); FX.burst(rr.left + rr.width / 2, rr.top + rr.height / 2, 34);
         $('#scratchWon').innerHTML = t('you_won') + ': <b>' + (prize.t === 'coins' ? t('prize_coins', M.fmt(prize.v)) : t('prize_promo', prize.v)) + '</b>' + (prize.code ? ' <span class="code" data-copy="' + esc(prize.code) + '">' + esc(prize.code) + '</span>' : '');
         M.loadMe().then(function () { M.$('#accBal').textContent = som(S.me.user.balance); setTimeout(M.renderGames, 6000); });
@@ -361,8 +374,9 @@
       }
       scratchAt(e);
     };
-    cv.onpointermove = function (e) { if (down && prize) { scratchAt(e); } };
-    cv.onpointerup = function () { down = false; check(); };
+    var moves = 0;
+    cv.onpointermove = function (e) { if (down && prize) { scratchAt(e); if (++moves % 12 === 0) check(); } };
+    cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = function () { if (down) { down = false; check(); } };
   }
 
   /* ---------------- experience kits (bon-bon kit, movie-night kit) ---------------- */

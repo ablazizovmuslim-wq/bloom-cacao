@@ -19,6 +19,25 @@
 
   function L(uz, ru, en) { return { uz: uz, ru: ru, en: en }; }
 
+  // Sample products (free Unsplash photos) so the empty menu sections are not blank — the shop owner can edit or hide them in admin.
+  var SAMPLES = [
+    ['s_sh1', 'shok', 65000, 'img/s-sh1.jpg', ['Fundukli sutli shokolad', 'Молочный шоколад с фундуком', 'Milk chocolate with hazelnuts'], ['100 g', '100 г', '100 g']],
+    ['s_sh2', 'shok', 70000, 'img/s-sh2.jpg', ['Bodom va yongʻoqli qora shokolad', 'Тёмный шоколад с миндалём и орехами', 'Dark chocolate with almonds & nuts'], ['100 g', '100 г', '100 g']],
+    ['s_sh3', 'shok', 75000, 'img/s-sh3.jpg', ['Dengiz tuzi va bodomli qora shokolad', 'Тёмный шоколад с морской солью и миндалём', 'Dark chocolate, sea salt & almonds'], ['100 g', '100 г', '100 g']],
+    ['s_sh4', 'shok', 220000, 'img/s-sh4.jpg', ['Shokolad plitkalari toʻplami', 'Набор шоколадных плиток', 'Chocolate bar set'], ['4 xil · 400 g', '4 вкуса · 400 г', '4 flavours · 400 g']],
+    ['s_ch1', 'choy', 25000, 'img/s-ch1.jpg', ['«Oltin liliya» gulli choyi', 'Цветочный чай «Золотая лилия»', '“Golden lily” flower tea'], ['1 dona kubik', '1 кубик', '1 ball']],
+    ['s_ch2', 'choy', 129000, 'img/s-ch2.jpg', ['Gulli choy toʻplami', 'Набор цветочного чая', 'Flower tea set'], ['6 xil gul', '6 видов цветов', '6 kinds']],
+    ['s_ch3', 'choy', 25000, 'img/s-ch3.jpg', ['«Yasmin» gulli choyi', 'Цветочный чай «Жасмин»', '“Jasmine” flower tea'], ['1 dona kubik', '1 кубик', '1 ball']],
+    ['s_ch4', 'choy', 45000, 'img/s-ch4.jpg', ['Atirgul gʻunchali choy', 'Чай из бутонов роз', 'Rosebud tea'], ['50 g', '50 г', '50 g']],
+    ['s_bx1', 'boks', 249000, 'img/s-bx1.jpg', ['Assorti bon-bon boksi', 'Бокс ассорти бон-бонов', 'Assorted bonbon box'], ['16 dona', '16 шт', '16 pcs']],
+    ['s_bx2', 'boks', 390000, 'img/s-bx2.jpg', ['Trufellar boksi', 'Бокс трюфелей', 'Truffle box'], ['36 dona', '36 шт', '36 pcs']],
+    ['s_bx3', 'boks', 159000, 'img/s-bx3.jpg', ['Mini assorti', 'Мини-ассорти', 'Mini assortment'], ['9 dona', '9 шт', '9 pcs']],
+    ['s_bx4', 'boks', 289000, 'img/s-bx4.jpg', ['«Yurak» sovgʻa boksi', 'Подарочный бокс «Сердце»', '“Heart” gift box'], ['Shokoladli qulupnay va gullar', 'Клубника в шоколаде и цветы', 'Chocolate strawberries & flowers']],
+    ['s_zf1', 'zefir', 159000, 'img/s-zf1.jpg', ['«Olma guli» zefir guldastasi', 'Зефирный букет «Яблоневый цвет»', '“Apple blossom” zefir bouquet'], ['9 dona', '9 шт', '9 pcs']],
+    ['s_zf2', 'zefir', 69000, 'img/s-zf2.jpg', ['Malinali zefir', 'Малиновый зефир', 'Raspberry zefir'], ['6 dona', '6 шт', '6 pcs']],
+    ['s_zf3', 'zefir', 69000, 'img/s-zf3.jpg', ['Smorodinali zefir', 'Смородиновый зефир', 'Blackcurrant zefir'], ['6 dona', '6 шт', '6 pcs']],
+    ['s_zf4', 'zefir', 189000, 'img/s-zf4.jpg', ['Rang-barang zefir guldastasi', 'Разноцветный зефирный букет', 'Colourful zefir bouquet'], ['12 dona', '12 шт', '12 pcs']]
+  ];
   var NEWP = [
         ['lv0', 'lava', 25000, 'img/lava0.jpg', ['Qora shokolad va malina', 'Тёмный шоколад и малина', 'Dark chocolate & raspberry'], ['Ichi oqadigan bon-bon · 1 dona', 'Бон-бон с жидкой начинкой · 1 шт', 'Lava bonbon · 1 pc']],
         ['lv1', 'lava', 27000, 'img/lava1.jpg', ['Malina va qalampir (oq shokolad)', 'Малина и перчик (белый шоколад)', 'Raspberry & chili (white chocolate)'], ['Shirin va sal achchiq · 1 dona', 'Сладко-пикантный · 1 шт', 'Sweet & spicy · 1 pc']],
@@ -136,7 +155,7 @@
       products: [
         P('p1', 'shok', 185000, 30, 'img/p1.jpg', ['Premium bon-bonlar toʻplami', 'Премиум набор бон-бонов', 'Premium bonbon set'], ['12 dona', '12 шт', '12 pcs']),
         P('p5', 'boks', 250000, 20, 'img/p5.jpg', ['Shokolad va gulli choy boks', 'Бокс: шоколад и цветочный чай', 'Chocolate & flower tea box'], ['Mini toʻplam', 'Мини-набор', 'Mini set'])
-      ].concat(NEWP.map(function (x) { return P(x[0], x[1], x[2], 20, x[3], x[4], x[5]); })),
+      ].concat(NEWP.concat(SAMPLES).map(function (x) { return P(x[0], x[1], x[2], 20, x[3], x[4], x[5]); })),
       users: [], orders: [], txs: [], topups: [], reviews: [], promos: [], leads: [], chats: [],
       classes: [], bookings: [], wishlists: [], notify: [], luckCodes: [], mig: 6
     };
@@ -908,6 +927,10 @@
       if (db.products.some(function (p) { return p.id === x[0]; })) return;
       db.products.push({ id: x[0], cat: x[1], price: x[2], total: 20, left: 20, img: x[3], active: true, holiday: '', dropAt: 0, name: L(x[4][0], x[4][1], x[4][2]), sub: L(x[5][0], x[5][1], x[5][2]) });
     });
+    if ((db.mig || 0) < 7) SAMPLES.forEach(function (x) {   // added once; if the owner deletes them they stay deleted
+      if (db.products.some(function (p) { return p.id === x[0]; })) return;
+      db.products.push({ id: x[0], cat: x[1], price: x[2], total: 20, left: 20, img: x[3], active: true, holiday: '', dropAt: 0, sample: true, name: L(x[4][0], x[4][1], x[4][2]), sub: L(x[5][0], x[5][1], x[5][2]) });
+    });
     (db.settings.kits || []).forEach(function (k) {
       if (k.id === 'kino' && /Kino kechasi/.test(k.name.uz)) { k.name = sd.kits[1].name; }
       if (k.id === 'bonbon' && k.price === 220000) k.price = 149000;
@@ -915,7 +938,7 @@
     });
   }
   function handle(db, route, body, ctx) {
-    if ((db.mig || 0) < 6) { migrate(db); db.mig = 6; }
+    if ((db.mig || 0) < 7) { migrate(db); db.mig = 7; }
     ctx.now = ctx.now || Date.now();
     ctx.rnd = ctx.rnd || Math.random;
     ctx.events = ctx.events || [];
