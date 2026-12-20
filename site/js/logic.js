@@ -196,9 +196,10 @@
 
   function upsertUser(db, data, ctx) {
     var u = data.tgId ? db.users.find(function (x) { return x.tgId && x.tgId === data.tgId; }) : null;
-    if (!u && data.phone && !data.tgId) u = db.users.find(function (x) { return !x.tgId && x.phone === data.phone; });
+    if (!u && data.googleId) u = db.users.find(function (x) { return x.googleId && x.googleId === data.googleId; });
+    if (!u && data.phone && !data.tgId && !data.googleId) u = db.users.find(function (x) { return !x.tgId && !x.googleId && x.phone === data.phone; });
     if (!u) {
-      u = { id: 'u' + (++db.seq.user), tgId: data.tgId || null, name: str(data.name, 60) || 'Mehmon', username: str(data.username, 60),
+      u = { id: 'u' + (++db.seq.user), tgId: data.tgId || null, googleId: data.googleId || null, email: str(data.email, 120), name: str(data.name, 60) || 'Mehmon', username: str(data.username, 60),
         photo: str(data.photo, 400), phone: str(data.phone, 20), balance: 0, spent: 0, created: (ctx && ctx.now) || Date.now(),
         lastBonus: 0, lastWheel: 0, scratches: 1, dates: [], birthday: '', fav: [], bdayYear: 0 };
       db.users.push(u);

@@ -180,6 +180,9 @@
     // account
     acc: ['Kabinet', 'Кабинет', 'Account'], logout: ['Chiqish', 'Выйти', 'Sign out'],
     login_t: ['{B} ga xush kelibsiz', 'Добро пожаловать в {B}', 'Welcome to {B}'],
+    login_tg: ['Telegram orqali kirish', 'Войти через Telegram', 'Sign in with Telegram'],
+    login_google: ['Google orqali kirish', 'Войти через Google', 'Sign in with Google'],
+    login_fail: ['Kirish amalga oshmadi, qaytadan urinib koʻring', 'Не удалось войти, попробуйте ещё раз', 'Sign-in failed, please try again'],
     login_p: ['Hamyon, keshbek, bonuslar va buyurtmalar tarixi uchun kiring.', 'Войдите ради кошелька, кешбэка, бонусов и истории заказов.', 'Sign in for your wallet, cashback, bonuses and order history.'],
     login_tg: ['Telegram orqali kirish', 'Войти через Telegram', 'Sign in with Telegram'],
     login_demo: ['Namuna rejimi: ism va telefon bilan kiring. Saytning oʻz domenida Telegram orqali kiriladi.', 'Демо: вход по имени и телефону. На домене сайта вход будет через Telegram.', 'Demo: sign in with name and phone. On the site domain it uses Telegram.'],

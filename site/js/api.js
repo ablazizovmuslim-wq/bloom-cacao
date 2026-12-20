@@ -58,6 +58,7 @@
       if (mode === 'server') return serverCall(route, body);
       return demoCall(route, body);
     },
+    setToken: function (tk) { ls(TOK, tk); },
     loggedIn: function () { return mode === 'server' ? !!ls(TOK) : !!ls(UID); },
     demoLogin: async function (name, phone) {
       var r = demoCall('demoLogin', { name: name, phone: phone }); ls(UID, r.uid); return r;

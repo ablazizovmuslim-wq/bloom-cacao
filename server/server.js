@@ -18,6 +18,10 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const ADMIN_PASSWORDS = [ADMIN_PASSWORD, process.env.ADMIN_PASSWORD_2, process.env.ADMIN_PASSWORD_3].filter((p) => p && p.length >= 4);
 const ADMIN_CHATS = (process.env.ADMIN_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const BOT_ID = BOT.split(':')[0] || '';
+// Google sign-in (optional): set both in Railway to show the Google button
+const G_ID = process.env.GOOGLE_CLIENT_ID || '';
+const G_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
 // session secret: env, or a random one generated once and kept on the data disk
 const SECRET = process.env.SESSION_SECRET || (() => {
   const f = path.join(DATA, 'secret.key');
@@ -532,6 +536,46 @@ function secure(res) {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 }
 
+/* ---------------- Google sign-in (server-side OAuth code flow, no client script) ---------------- */
+function siteOrigin(req) {
+  if (PUBLIC_URL) return PUBLIC_URL;
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  return 'https://' + host;
+}
+function redirect(res, to, cookie) {
+  const hd = { Location: to, 'Cache-Control': 'no-store' };
+  if (cookie) hd['Set-Cookie'] = cookie;
+  res.writeHead(302, hd); res.end();
+}
+async function googleAuth(req, res, url) {
+  const origin = siteOrigin(req), back = origin + '/auth/google/callback';
+  if (!G_ID || !G_SECRET) return redirect(res, origin + '/#login-error');
+  if (url.pathname === '/auth/google') {
+    const state = crypto.randomBytes(16).toString('hex');
+    const q = new URLSearchParams({ client_id: G_ID, redirect_uri: back, response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
+    return redirect(res, 'https://accounts.google.com/o/oauth2/v2/auth?' + q, 'g_state=' + state + '; Path=/auth/google; Max-Age=600; HttpOnly; Secure; SameSite=Lax');
+  }
+  const cookie = /(?:^|;\s*)g_state=([a-f0-9]+)/.exec(req.headers.cookie || '');
+  const code = url.searchParams.get('code'), state = url.searchParams.get('state') || '';
+  const clear = 'g_state=; Path=/auth/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax';
+  if (!code || !cookie || cookie[1].length !== state.length || !crypto.timingSafeEqual(Buffer.from(cookie[1]), Buffer.from(state))) return redirect(res, origin + '/#login-error', clear);
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: G_ID, client_secret: G_SECRET, redirect_uri: back, grant_type: 'authorization_code' }) });
+    const j = await r.json();
+    if (!j.id_token) throw new Error(j.error || 'no_token');
+    // the token came straight from Google over TLS, so its claims can be read; still check who it is for
+    const c = JSON.parse(Buffer.from(j.id_token.split('.')[1], 'base64url').toString());
+    if (c.aud !== G_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss) || !c.sub || c.exp * 1000 < Date.now()) throw new Error('bad_claims');
+    const u = L.upsertUser(db, { googleId: String(c.sub), email: c.email_verified ? c.email : '', name: c.name || (c.email || '').split('@')[0], photo: c.picture }, { now: Date.now() });
+    save();
+    return redirect(res, origin + '/#gauth=' + sign({ u: u.id, exp: Date.now() + 90 * 864e5 }), clear);
+  } catch (e) {
+    console.warn('google auth', e.message);
+    return redirect(res, origin + '/#login-error', clear);
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   secure(res);
   let url, p;
@@ -545,7 +589,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith('/api/')) {
       const route = p.slice(5);
-      if (route === 'config') return send(res, 200, { mode: 'server', botUsername: BOT_USERNAME, voice: !!AISHA_KEY });
+      if (route === 'config') return send(res, 200, { mode: 'server', botUsername: BOT_USERNAME, botId: BOT_ID, google: !!(G_ID && G_SECRET), voice: !!AISHA_KEY });
       if (req.method !== 'POST') return send(res, 405, { error: 'method' });
       const body = await readBody(req, 8e6);
       if (route === 'auth/telegram') {
@@ -605,6 +649,7 @@ const server = http.createServer(async (req, res) => {
       onEvents(ctx.events);
       return send(res, 200, { data });
     }
+    if (p === '/auth/google' || p === '/auth/google/callback') return googleAuth(req, res, url);
     if (p.startsWith('/uploads/')) return serveFile(res, path.join(UPLOADS, path.basename(p)), 'public, max-age=31536000, immutable');
     let file = path.normalize(path.join(SITE, p === '/' ? 'index.html' : p));
     if (!file.startsWith(SITE)) { res.writeHead(403); return res.end(); }

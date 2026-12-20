@@ -8,6 +8,7 @@
     S.cart = M.store('mavi_cart') || [];
     applyTheme(M.store('bc_brand2') ? (M.store('mavi_theme') || 'choc') : (M.store('bc_brand2', 1), 'choc')); setMode(autoMode(M.store('bc_mode') || 'day'), true);
     await API.ready;
+    await authReturn();
     await tgApp();
     $('#demoTag').hidden = API.mode !== 'demo'; setTimeout(function () { $('#demoTag').classList.add('fade'); }, 5000);
     await loadCatalog();
@@ -16,7 +17,24 @@
     applySeason();
     bind();
     route();
+    if (M._openAccAfter && S.me) openAcc();
+    if (M._loginErr) M.toast(t('login_fail'), true);
     setInterval(tick, 1000);
+  }
+  /* ---- coming back from Telegram / Google sign-in ---- */
+  async function authReturn() {
+    var hsh = location.hash, m;
+    if ((m = /^#gauth=([\w.-]+)$/.exec(hsh))) { API.setToken(m[1]); history.replaceState(null, '', location.pathname); M._openAccAfter = true; return; }
+    if ((m = /tgAuthResult=([A-Za-z0-9_=+\/-]+)/.exec(hsh))) {
+      history.replaceState(null, '', location.pathname);
+      try {
+        var b64 = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+        var user = JSON.parse(decodeURIComponent(escape(atob(b64))));
+        await API.telegramLogin(user); M._openAccAfter = true;
+      } catch (e) { console.warn('tg login', e); M._loginErr = true; }
+      return;
+    }
+    if (hsh === '#login-error') { history.replaceState(null, '', location.pathname); M._loginErr = true; }
   }
   /* ---- Telegram Mini App: the shop opened from the bot's menu button ---- */
   async function tgApp() {
@@ -495,19 +513,16 @@
   M.login = function () {
     var b;
     if (API.mode === 'server') {
-      b = M.modal('<h2 class="serif">' + t('login_t') + '</h2><p>' + t('login_p') + '</p><div id="tgw" style="min-height:48px;display:grid;place-items:center"></div>');
-      var bot = API.config.botUsername;
-      window.onTelegramAuth = async function (user) {
-        try { await API.telegramLogin(user); M.closeModal(); await loadMe(); renderAll(true); openAcc(); } catch (e) { M.err(e); }
-      };
-      if (bot) {
-        var s = document.createElement('script'); s.async = true; s.src = 'https://telegram.org/js/telegram-widget.js?22';
-        s.setAttribute('data-telegram-login', bot); s.setAttribute('data-size', 'large'); s.setAttribute('data-radius', '20');
-        s.setAttribute('data-onauth', 'onTelegramAuth(user)'); s.setAttribute('data-request-access', 'write');
-        $('#tgw').appendChild(s);
-      } else {
-        $('#tgw').innerHTML = '<p class="hint" style="text-align:center">⏳ ' + t('login_soon') + '</p><a class="cta sm" href="#menu" data-close style="display:table;margin:8px auto 0">' + t('to_menu') + '</a>';
-      }
+      var cf = API.config || {}, here = location.origin + '/';
+      var tgUrl = cf.botId ? 'https://oauth.telegram.org/auth?' + new URLSearchParams({ bot_id: cf.botId, origin: location.origin, request_access: 'write', return_to: here }) : '';
+      var tgIco = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#fff"/><path fill="#2AABEE" d="M17.6 7.2 15.7 17c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9l11.3-4.4c.5-.2 1 .1.7 1.2z"/></svg>';
+      var gIco = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+      var bs = 'display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border-radius:999px;font:600 16px/1 inherit;text-decoration:none;cursor:pointer;';
+      var btns = (tgUrl ? '<a class="lgb" href="' + esc(tgUrl) + '" style="' + bs + 'background:#2AABEE;color:#fff;border:0">' + tgIco + t('login_tg') + '</a>' : '') +
+        (cf.google ? '<a class="lgb" href="/auth/google" style="' + bs + 'background:#fff;color:#3c2a1e;border:1px solid #e3d6c4">' + gIco + t('login_google') + '</a>' : '');
+      b = M.modal('<h2 class="serif">' + t('login_t') + '</h2><p>' + t('login_p') + '</p>' +
+        (btns ? '<div style="display:grid;gap:10px;margin-top:16px">' + btns + '</div>' :
+          '<p class="hint" style="text-align:center">⏳ ' + t('login_soon') + '</p><a class="cta sm" href="#menu" data-close style="display:table;margin:8px auto 0">' + t('to_menu') + '</a>'));
       return;
     }
     b = M.modal('<h2 class="serif">' + t('login_t') + '</h2><p>' + t('login_p') + '</p><p class="hint">' + t('login_demo') + '</p>' +
