@@ -54,7 +54,7 @@ body[data-mode=day] #modeBtn .i-moon{transform:rotate(90deg) scale(0);opacity:0}
 #loader .lmid{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);text-align:center}
 #loader .lmid svg path{stroke-dasharray:1;stroke-dashoffset:1}
 #loader .lword{font-size:72px;letter-spacing:.12em;font-weight:700}
-#loader .ld{display:inline-block;opacity:0;transform:translateY(24px) scale(.8);animation:up .7s ease forwards,foil 4s linear infinite;animation-delay:calc(.7s + var(--i)*.1s),0s}
+#loader .ld{display:inline-block;opacity:0;transform:translateY(24px) scale(.8);animation:up .7s ease forwards;animation-delay:calc(.7s + var(--i)*.1s)}
 #loader .lline{height:1px;width:0;margin:10px auto 0;background:linear-gradient(90deg,transparent,#e6c277,transparent);animation:grow 1s 1.1s ease forwards}
 #loader.gone{display:none}
 
@@ -865,3 +865,6 @@ body[data-mode=day] .top .morelist a{color:#6b4628!important}
 body[data-mode=day] .top .morelist a:hover{background:rgba(160,120,60,.12)}
 /* === FIX: empty sections (no reviews / no workshops yet) and their menu links stay hidden === */
 body.no-reviews #sharhlar,body.no-reviews a[href="#sharhlar"],body.no-classes #master,body.no-classes a[href="#master"]{display:none!important}
+
+/* === PERF: skip layout/paint of sections that are off screen (each has ~800 ornament nodes) === */
+main > section:not(.hero),footer.foot{content-visibility:auto;contain-intrinsic-size:auto 900px}

@@ -504,11 +504,40 @@ function limited(ip, key, max, windowMs) {
 }
 // forget old entries every 10 minutes (keeps memory small under a flood of requests)
 setInterval(() => { const now = Date.now(); for (const [k, arr] of hits) if (!arr.length || now - arr[arr.length - 1] > 3600000) hits.delete(k); }, 600000).unref();
-function serveFile(res, file, cache) {
+// Text files are gzip/brotli-compressed once and kept in memory; index.html gets ?v= on its css/js so browsers can cache them for a year.
+const zlib = require('zlib');
+const PACKED = new Map();
+const TEXT = /\.(html|js|css|svg|json|xml|txt|webmanifest)$/i;
+let ASSET_V = '';
+function assetVersion() {
+  if (ASSET_V) return ASSET_V;
+  const hsh = crypto.createHash('sha1');
+  for (const d of ['js', 'css']) {
+    try { for (const f of fs.readdirSync(path.join(SITE, d)).sort()) hsh.update(f + fs.statSync(path.join(SITE, d, f)).mtimeMs + fs.statSync(path.join(SITE, d, f)).size); } catch (e) {}
+  }
+  return (ASSET_V = hsh.digest('hex').slice(0, 10));
+}
+function serveFile(res, file, cache, req) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': cache || 'no-cache' });
-    fs.createReadStream(file).pipe(res);
+    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    const ae = String((req && req.headers['accept-encoding']) || '');
+    const enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : '';
+    if (!TEXT.test(file) || st.size > 5e6) {
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': cache || 'no-cache' });
+      return fs.createReadStream(file).pipe(res);
+    }
+    const key = file + ':' + st.mtimeMs + ':' + enc;
+    let buf = PACKED.get(key);
+    if (!buf) {
+      let raw = fs.readFileSync(file);
+      if (/index\.html$/.test(file)) raw = Buffer.from(raw.toString().replace(/((?:src|href)="(?:\/)?(?:js|css)\/[\w.-]+\.(?:js|css))"/g, '$1?v=' + assetVersion() + '"'));
+      buf = enc === 'br' ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : enc === 'gzip' ? zlib.gzipSync(raw, { level: 9 }) : raw;
+      PACKED.set(key, buf);
+    }
+    const hd = { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': cache || 'no-cache', Vary: 'Accept-Encoding' };
+    if (enc) hd['Content-Encoding'] = enc;
+    res.writeHead(200, hd); res.end(buf);
   });
 }
 
@@ -650,11 +679,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { data });
     }
     if (p === '/auth/google' || p === '/auth/google/callback') return googleAuth(req, res, url);
-    if (p.startsWith('/uploads/')) return serveFile(res, path.join(UPLOADS, path.basename(p)), 'public, max-age=31536000, immutable');
+    if (p.startsWith('/uploads/')) return serveFile(res, path.join(UPLOADS, path.basename(p)), 'public, max-age=31536000, immutable', req);
     let file = path.normalize(path.join(SITE, p === '/' ? 'index.html' : p));
     if (!file.startsWith(SITE)) { res.writeHead(403); return res.end(); }
     if (p === '/admin') file = path.join(SITE, 'admin.html');
-    return serveFile(res, file, /\.(jpg|png|webp)$/.test(file) ? 'public, max-age=86400' : 'no-cache');
+    const versioned = url.searchParams.get('v') === assetVersion() && /\.(js|css)$/.test(file);
+    return serveFile(res, file, versioned ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg|ico)$/.test(file) ? 'public, max-age=604800' : 'no-cache', req);
   } catch (e) {
     console.error(e); if (!res.headersSent) send(res, 500, { error: e.message === 'too_big' ? 'too_big' : 'server' });
   }

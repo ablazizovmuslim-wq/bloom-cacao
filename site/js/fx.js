@@ -13,6 +13,8 @@
   /* mobile: fewer falling particles, no blur filters */
   if (lite) Array.prototype.slice.call(document.querySelectorAll('.menu .fall')).forEach(function (f, i) { if (i % 2) f.remove(); else f.style.filter = 'none'; });
 
+  /* loader: remove from the page once its animation is over */
+  setTimeout(function () { var ld = document.getElementById('loader'); if (ld) ld.remove(); }, 4200);
   /* loader: show the saved brand name */
   try {
     var BR = localStorage.getItem('bc_brand'), lw = document.querySelector('#loader .lword');
@@ -106,7 +108,7 @@
   }
 
   /* fx canvas: bursts */
-  var fx = $('#fx'), cx = fx.getContext('2d'), W, H, dpr = lite ? 1 : Math.min(2, devicePixelRatio || 1), sp = [], fxOn = false;
+  var fx = $('#fx'), cx = fx.getContext('2d'), W, H, dpr = lite ? 1 : Math.min(1.5, devicePixelRatio || 1), sp = [], fxOn = false;
   function size() { W = innerWidth; H = innerHeight; fx.width = W * dpr; fx.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); sizeSeason(); }
   FX.burst = function (x, y, n, petals) {
     if (reduce) return;
@@ -179,7 +181,7 @@
 
   /* seasonal effects */
   var sc = $('#season'), sx = sc.getContext('2d'), SW, SH, flakes = [], season = 'off', rockets = [], sparks = [];
-  function sizeSeason() { SW = innerWidth; SH = innerHeight; sc.width = SW * dpr; sc.height = SH * dpr; sx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  function sizeSeason() { SW = innerWidth; SH = innerHeight; sc.width = SW; sc.height = SH; sx.setTransform(1, 0, 0, 1, 0, 0); }
   FX.autoSeason = function (now) {
     var d = new Date((now || Date.now()) + 5 * 3600 * 1000), m = d.getUTCMonth() + 1, day = d.getUTCDate();
     if ((m === 12 && day >= 30) || (m === 1 && day <= 2)) return 'fireworks';
