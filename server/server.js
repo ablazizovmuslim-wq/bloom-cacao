@@ -388,7 +388,7 @@ async function channelPost(force) {
       if (t && t.length > 80) text = t.slice(0, 1000);
     } catch (e) {}
   }
-  const photo = imgUrl((d.deal && d.deal.img) || 'img/hero.jpg');
+  const photo = imgUrl((d.deal && d.deal.img) || 'img/hero-bonbon.jpg');
   const markup = PUBLIC_URL ? kb([[{ text: '🛍 Buyurtma berish', url: PUBLIC_URL + '/#menu' }]]) : undefined;
   const m = photo ? await tg('sendPhoto', { chat_id: ch, photo, caption: text.slice(0, 1024), reply_markup: markup })
     : await tg('sendMessage', { chat_id: ch, text, reply_markup: markup, disable_web_page_preview: true });
