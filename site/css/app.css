@@ -296,7 +296,7 @@ body[data-mode=day] .plan p{color:#7a5a38}
 .chest.open .glow{opacity:1}
 .chest:not(.open):hover{animation:wig .6s}
 .wheelw{position:relative;width:240px;height:240px}
-.wheel{width:100%;height:100%;transition:transform 5s cubic-bezier(.12,.8,.12,1)}
+.wheel{width:100%;height:100%;will-change:transform}
 .wpin{position:absolute;left:50%;top:-8px;margin-left:-12px;width:24px;height:30px;z-index:2;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .scratch{position:relative;width:260px;height:150px;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#fffaf0,#f1e3c6);box-shadow:inset 0 0 0 2px #dcc597;display:grid;place-items:center;touch-action:none}
 .scratch canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
@@ -498,7 +498,7 @@ body[data-mode=day] .rcard p{color:#5e4329}
 #season{position:fixed;inset:0;width:100%;height:100%;z-index:45;pointer-events:none}
 .totop{bottom:22px}
 @media (max-width:600px){.chatbtn{left:14px;bottom:14px}.totop{right:14px;bottom:14px}.demo{bottom:78px}}
-@media (prefers-reduced-motion:reduce){#season{display:none}.story{height:auto}.story .sticky{position:relative;height:auto}}
+html.still #season{display:none}html.still .story{height:auto}html.still .story .sticky{position:relative;height:auto}
 @keyframes up{to{opacity:1;transform:none}}
 @keyframes grow{to{width:220px}}
 @keyframes draw{to{stroke-dashoffset:0}}
@@ -851,7 +851,7 @@ body[data-mode=day] .totop{background:linear-gradient(135deg,#6a3f22,#2a170b);co
 .ph.live .steam.s2{left:54%;animation-delay:-2.7s;width:36px}
 @keyframes steamUp{0%{transform:translateY(20px) scaleX(.8);opacity:0}25%{opacity:.7}100%{transform:translateY(-110px) scaleX(1.6) skewX(10deg);opacity:0}}
 .card:hover .ph.live img{animation-play-state:paused;transform:scale(1.04)}
-@media (prefers-reduced-motion:reduce){.ph.live img,.ph.live .glint,.ph.live .steam{animation:none}}
+html.still .ph.live img,html.still .ph.live .glint,html.still .ph.live .steam{animation:none}
 html.lite .ph.live img,html.lite .ph.live .glint,html.lite .ph.live .steam{animation:none}
 
 /* realistic look: no cartoon ingredients flying around (gold dust + drips stay) */
@@ -915,3 +915,28 @@ html.b3d .shpic:has(>.b3i.on)>svg{visibility:hidden}
 .cupwrap>.b3i{position:absolute;left:-10px;top:-12px;width:74px;height:74px}
 html.b3d .cupwrap:has(>.b3i.on)>svg{visibility:hidden}
 @media (max-width:700px){.aiorb.has3d{width:170px;height:170px}}
+/* ---- 3D v2: one shared layer ---- */
+#b3dLayer{position:fixed;left:0;top:0;width:100%;height:100%;z-index:44;pointer-events:none}
+.b3c{display:none}
+.potbox.has3d{aspect-ratio:1;min-height:360px}
+.potbox.has3d>svg{visibility:hidden}
+.chest{position:relative;display:block;margin:0 auto}
+.chest.has3d{width:250px;height:200px}
+.chest.has3d>svg{visibility:hidden}
+.chest>svg{width:100%;height:100%}
+.corp .gbox.has3d>svg,.corp .gbox.has3d>.logo-on{visibility:hidden}
+.club{position:relative}
+.club .wrap{position:relative}
+.clubdeco{position:absolute;top:-20px;width:250px;height:250px;pointer-events:auto}
+.clubdeco.l{left:-270px}.clubdeco.r{right:-270px}
+@media (max-width:1760px){.clubdeco{position:relative;top:0;left:auto!important;right:auto!important;display:inline-block;width:190px;height:160px;vertical-align:bottom}#clubApp{text-align:center}#clubApp>div:not(.clubdeco){text-align:initial}}
+@media (max-width:560px){.clubdeco{width:140px;height:120px}}
+.wheelw{perspective:900px}
+.wheelw .wheel{filter:drop-shadow(0 18px 22px rgba(0,0,0,.35))}
+.wpin{transform-origin:50% 20%}
+.wpin.tick{animation:pintick .12s ease-out}
+@keyframes pintick{40%{transform:rotate(-18deg)}}
+/* light panels (cart, account, modals, forms on cream): dark readable button text */
+.drawer .cta,.mbox .cta,.chat .cta,.game .cta{color:#3a2418;border-color:#b88934;background:linear-gradient(135deg,#f6e3a8,#e6c277);font-weight:500}
+.drawer .cta:hover,.mbox .cta:hover,.game .cta:hover{color:#2b1a0b}
+.drawer .cta[disabled],.game .cta[disabled]{color:#6b5232;background:rgba(184,137,52,.12)}

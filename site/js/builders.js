@@ -243,7 +243,7 @@
   /* ---------------- Bloom Club ---------------- */
   M.renderClub = function () {
     var s = M.set();
-    $('#clubApp').innerHTML = '<div style="text-align:center"><h2 class="h2 serif gold rv">' + t('club_title') + '</h2><p class="lead2 corm rv">' + t('club_lead') + '</p></div>' +
+    $('#clubApp').innerHTML = '<div class="clubdeco l" data-b3d="clubL" aria-hidden="true"></div><div class="clubdeco r" data-b3d="clubR" aria-hidden="true"></div><div style="text-align:center"><h2 class="h2 serif gold rv">' + t('club_title') + '</h2><p class="lead2 corm rv">' + t('club_lead') + '</p></div>' +
       '<div class="plans">' + s.clubPlans.map(function (p, i) {
         return '<div class="plan rv' + (i === s.clubPlans.length - 1 ? ' best' : '') + '" style="transition-delay:' + i * .1 + 's"><h3 class="serif gold">' + t('club_m', p.months) + '</h3>' +
           '<div class="pp">' + som(p.price) + '</div><p>' + t('club_box', s.clubBoxSize) + (p.discount ? ' · ' + t('club_save', p.discount) : '') + '</p>' +
@@ -268,9 +268,9 @@
     var chestReady = u && now >= u.nextBonusAt, wheelReady = u && now >= u.nextWheelAt;
     $('#gamesApp').innerHTML = '<div style="text-align:center"><h2 class="h2 serif rv">' + t('gifts_title') + '</h2><p class="lead2 corm rv">' + t('gifts_lead') + '</p></div><div class="row3">' +
       '<div class="game rv"><h3 class="serif">' + t('chest_t') + '</h3><p class="sub2">' + M.fmt(S.cat.settings.bonusMin) + '–' + M.fmt(S.cat.settings.bonusMax) + ' ' + t('som') + '</p>' +
-      '<svg class="chest" id="chest" viewBox="0 0 180 150" role="img" aria-label="' + t('chest_t') + '"><defs><linearGradient id="chw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5638"/><stop offset="1" stop-color="#4a2a1a"/></linearGradient><radialGradient id="chg"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>' +
+      '<div class="chest' + (u && !chestReady ? ' open' : '') + '" id="chest" data-b3d="chest" role="img" aria-label="' + t('chest_t') + '"><svg viewBox="0 0 180 150" aria-hidden="true"><defs><linearGradient id="chw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5638"/><stop offset="1" stop-color="#4a2a1a"/></linearGradient><radialGradient id="chg"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>' +
       '<ellipse class="glow" cx="90" cy="70" rx="80" ry="50" fill="url(#chg)"/><rect x="20" y="70" width="140" height="70" rx="8" fill="url(#chw)" stroke="#e6c277" stroke-width="3"/><rect x="20" y="96" width="140" height="8" fill="#e6c277"/>' +
-      '<g class="clid"><path d="M20 72 C20 30 160 30 160 72Z" fill="url(#chw)" stroke="#e6c277" stroke-width="3"/><rect x="80" y="58" width="20" height="22" rx="4" fill="#e6c277"/></g><circle cx="90" cy="112" r="6" fill="#2b1a0b"/></svg>' +
+      '<g class="clid"><path d="M20 72 C20 30 160 30 160 72Z" fill="url(#chw)" stroke="#e6c277" stroke-width="3"/><rect x="80" y="58" width="20" height="22" rx="4" fill="#e6c277"/></g><circle cx="90" cy="112" r="6" fill="#2b1a0b"/></svg></div>' +
       '<button type="button" class="cta sm drip" data-chest' + (u && !chestReady ? ' disabled' : '') + '>' + (u ? t('chest_open') : t('need_login_play')) + '</button>' +
       (u && !chestReady ? '<small class="hint" data-until="' + u.nextBonusAt + '"></small>' : '') + '<div class="won" id="chestWon"></div></div>' +
       '<div class="game rv"><h3 class="serif">' + t('wheel_t') + '</h3><p class="sub2">' + t('wheel_week') + '</p><div class="wheelw"><svg class="wpin" viewBox="0 0 24 30"><path d="M12 30 L2 6 A10 10 0 1 1 22 6Z" fill="#c94b6d" stroke="#fff" stroke-width="2"/></svg>' + wheel + '</div>' +
@@ -302,15 +302,23 @@
       try {
         var w = await API.call('wheel', {}), seg = 360 / S.cat.wheel.length;
         var target = 360 - (w.index * seg + seg / 2);
-        wheelRot = wheelRot - (wheelRot % 360) + 360 * 6 + target;
-        $('#wheel').style.transform = 'rotate(' + wheelRot + 'deg)';
-        setTimeout(async function () {
+        // many fast turns, then a long slow stop (quartic ease-out), the pin ticks on every segment
+        var from = wheelRot, to = from - (from % 360) + 360 * 9 + target, dur = 7200, t0 = performance.now(), lastSeg = Math.floor(from / seg);
+        var spinDone = function (fn) {
+          (function step(now) {
+            var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+            wheelRot = from + (to - from) * e; var el = $('#wheel'); if (el) el.style.transform = 'rotate(' + wheelRot + 'deg)';
+            var sg = Math.floor(wheelRot / seg); if (sg !== lastSeg) { lastSeg = sg; var pin = $('.wpin'); if (pin) { pin.classList.remove('tick'); void pin.offsetWidth; pin.classList.add('tick'); } }
+            if (k < 1) requestAnimationFrame(step); else fn();
+          })(t0);
+        };
+        spinDone(async function () {
           var ww = $('#wheelw') || $('.wheelw'), r = ww.getBoundingClientRect();
           FX.burst(r.left + r.width / 2, r.top + r.height / 2, 40);
           $('#wheelWon').innerHTML = t('you_won') + ': <b>' + (w.t === 'coins' ? t('prize_coins', M.fmt(w.v)) : t('prize_promo', w.v)) + '</b>' + (w.code ? ' <span class="code" data-copy="' + esc(w.code) + '">' + esc(w.code) + '</span>' : '');
           if (w.t === 'coins') FX.coins(ww, $('#accBtn'), 10);
           await M.loadMe(); M.$('#accBal').textContent = som(S.me.user.balance);
-        }, 5100);
+        });
       } catch (er) { M.err(er); sb.disabled = false; }
     }
   }
@@ -335,6 +343,7 @@
       for (var i = 3; i < d.length; i += 64) if (d[i] === 0) n++;
       if (n / (d.length / 64) > .45) {
         revealed = true; cv.style.transition = 'opacity .6s'; cv.style.opacity = 0;
+        if (prize.none) { $('#scratchWon').innerHTML = '<b>' + t('scratch_locked') + '</b>'; return; }
         var rr = box.getBoundingClientRect(); FX.burst(rr.left + rr.width / 2, rr.top + rr.height / 2, 34);
         $('#scratchWon').innerHTML = t('you_won') + ': <b>' + (prize.t === 'coins' ? t('prize_coins', M.fmt(prize.v)) : t('prize_promo', prize.v)) + '</b>' + (prize.code ? ' <span class="code" data-copy="' + esc(prize.code) + '">' + esc(prize.code) + '</span>' : '');
         M.loadMe().then(function () { M.$('#accBal').textContent = som(S.me.user.balance); setTimeout(M.renderGames, 6000); });
@@ -342,7 +351,8 @@
     };
     cv.onpointerdown = async function (e) {
       if (!S.me) { M.login(); return; }
-      if (!active) return;
+      if (!active && !started) { started = true; prize = { none: true }; $('#sprize').innerHTML = '<small>' + t('scratch_locked_s') + '</small>'; }
+      if (!active) { down = true; cv.setPointerCapture(e.pointerId); scratchAt(e); return; }
       down = true; cv.setPointerCapture(e.pointerId);
       if (!started) {
         started = true;
@@ -351,7 +361,7 @@
       }
       scratchAt(e);
     };
-    cv.onpointermove = function (e) { if (down && active && prize) { scratchAt(e); } };
+    cv.onpointermove = function (e) { if (down && prize) { scratchAt(e); } };
     cv.onpointerup = function () { down = false; check(); };
   }
 

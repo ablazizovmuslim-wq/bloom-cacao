@@ -136,6 +136,8 @@
     prize_coins: ['+{0} tanga', '+{0} монет', '+{0} coins'], prize_promo: ['−{0}% promokod', 'Промокод −{0}%', '−{0}% promo code'],
     you_won: ['Yutugʻingiz', 'Ваш выигрыш', 'You won'], next_in: ['Keyingisi: {0}', 'Следующий через: {0}', 'Next in: {0}'], need_login_play: ['Oʻynash uchun kiring', 'Войдите, чтобы играть', 'Sign in to play'],
     // AI
+    scratch_locked: ['Karta har buyurtmadan keyin beriladi — buyurtma bering va bonusni oching!', 'Карта появляется после каждого заказа — сделайте заказ и откройте бонус!', 'A card comes with every order — place an order and scratch for your bonus!'],
+    scratch_locked_s: ['Buyurtmadan keyin 🎁', 'После заказа 🎁', 'After an order 🎁'],
     ai_title: ['Sovgʻa tanlab beramiz', 'Подберём подарок', 'We will pick a gift'],
     ai_lead: ['Kimga va qancha budjet — yozing, {B} yordamchisi toʻplam yigʻadi.', 'Напишите кому и какой бюджет — помощник {B} соберёт набор.', 'Tell us who it is for and your budget — the {B} helper builds a set.'],
     ai_ph: ['Masalan: onamga 8-martga 200 000 gacha', 'Например: маме на 8 Марта до 200 000', 'E.g. for my mum, up to 200 000'],

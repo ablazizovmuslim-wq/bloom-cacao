@@ -1,52 +1,61 @@
-/* Bloom & Cacao — live 3D (three.js): AI gift orb, "how chocolate is born" story,
-   bon-bon constructor (3D cut-away), shape buttons, kit cups and box bon-bons.
-   Everything degrades to the existing SVG/CSS pictures when WebGL is missing or animations are off. */
+/* Bloom & Cacao — live 3D (three.js).
+   ONE WebGL renderer draws every 3D piece on a single fixed transparent layer, each into the
+   screen rectangle of its placeholder element (scissor). No per-piece contexts, no pixel read-backs,
+   so it stays smooth. Placeholders: [data-b3d="type"] for big scenes, canvas[data-b3i="key"] for icons.
+   Everything falls back to the existing SVG/CSS pictures when WebGL is missing or animations are off. */
 const W = window, D = document;
 let pref = 'auto'; try { pref = localStorage.getItem('mavi_anim') || 'auto'; } catch (e) {}
-const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LITE = pref === 'lite' || (pref !== 'full' && (matchMedia('(max-width: 820px), (pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4));
 
 function glOK() {
   try { const c = D.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
 
-let T = null, loading = null;
+let T = null, loading = null, R = null, ENV = null, layer = null, PR = 1;
 const views = new Map();      // mount type -> View
-const icons = new Set();      // canvases with data-b3i
-const vis = new WeakMap();    // element -> visible?
-let io = null, iconR = null;
+const icons = new Set();      // placeholder canvases with data-b3i
 
 if (pref !== 'off' && glOK()) start();
 
 function start() {
-  io = new IntersectionObserver(es => es.forEach(e => vis.set(e.target, e.isIntersecting)), { rootMargin: '250px 0px' });
   const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); ensure(); } }, { rootMargin: '900px 0px' });
   const scan = () => {
     if (!T) { D.querySelectorAll('[data-b3d],canvas[data-b3i]').forEach(el => near.observe(el)); return; }
     D.querySelectorAll('[data-b3d]').forEach(mountView);
-    D.querySelectorAll('canvas[data-b3i]').forEach(el => { if (!icons.has(el)) { icons.add(el); io.observe(el); } });
-    icons.forEach(el => { if (!el.isConnected) { icons.delete(el); io.unobserve(el); } });
+    D.querySelectorAll('canvas[data-b3i]').forEach(el => icons.add(el));
+    icons.forEach(el => { if (!el.isConnected) icons.delete(el); });
   };
   let q = 0;
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; scan(); }); }).observe(D.body, { childList: true, subtree: true });
   scan();
-  W.B3D = { rescan: scan };
+  W.B3D = { rescan: scan, views };
   function ensure() {
     if (loading) return loading;
-    loading = import('./vendor/three-0.170.0.module.min.js').then(m => { T = m; D.documentElement.classList.add('b3d'); scan(); loop(); })
-      .catch(e => { console.warn('3D off', e); });
+    loading = import('./vendor/three-0.170.0.module.min.js').then(m => {
+      T = m;
+      try { initLayer(); } catch (e) { console.warn('3D off', e); return; }
+      D.documentElement.classList.add('b3d'); scan(); requestAnimationFrame(frame);
+    }).catch(e => { console.warn('3D off', e); });
     return loading;
   }
 }
-
+function initLayer() {
+  layer = D.createElement('canvas'); layer.id = 'b3dLayer'; layer.setAttribute('aria-hidden', 'true'); D.body.appendChild(layer);
+  R = new T.WebGLRenderer({ canvas: layer, antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
+  PR = Math.min(W.devicePixelRatio || 1, LITE ? 1.25 : 1.5); R.setPixelRatio(PR);
+  R.setSize(D.documentElement.clientWidth, innerHeight, false);
+  R.autoClear = false; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.outputColorSpace = T.SRGBColorSpace; R.localClippingEnabled = true; R.setClearColor(0x000000, 0);
+  layer.addEventListener('webglcontextlost', e => { e.preventDefault(); D.documentElement.classList.remove('b3d'); D.querySelectorAll('.has3d').forEach(x => x.classList.remove('has3d')); });
+  ENV = makeEnv(R);
+}
 function mountView(el) {
-  const type = el.dataset.b3d;
+  const type = el.dataset.b3d, K = KINDS[type]; if (!K) return;
   let v = views.get(type);
   try {
-    if (!v) { v = new (KINDS[type])(); views.set(type, v); }
-    if (v.mount !== el) v.attach(el);
-    else if (v.sync) v.sync(el);
-  } catch (e) { console.warn('3D view failed', type, e); el.classList.remove('has3d'); }
+    if (!v) { v = new K(); views.set(type, v); }
+    if (v.mount !== el) v.attach(el); else if (v.sync) v.sync(el);
+  } catch (e) { console.warn('3D view failed', type, e); el.classList.remove('has3d'); views.delete(type); }
 }
 
 /* ---------------- shared helpers ---------------- */
@@ -55,16 +64,6 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-function makeRenderer(canvas, w, h) {
-  const r = new T.WebGLRenderer({ canvas, antialias: !LITE, alpha: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-  r.setPixelRatio(Math.min(W.devicePixelRatio || 1, LITE ? 1.3 : 1.8));
-  r.setSize(w || 300, h || 300, false);
-  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-  r.outputColorSpace = T.SRGBColorSpace;
-  r.localClippingEnabled = true;
-  r.setClearColor(0x000000, 0);
-  return r;
-}
 // warm "chocolate studio" environment for glossy reflections
 function makeEnv(r) {
   const s = new T.Scene();
@@ -246,21 +245,17 @@ function wholeBonbon(cfg) {
   return g;
 }
 
-/* ---------------- base view (own renderer) ---------------- */
+/* ---------------- base view: a scene drawn into its placeholder's rectangle ---------------- */
 class View {
-  constructor() { this.canvas = D.createElement('canvas'); this.canvas.className = 'b3c'; this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(35, 1, 0.05, 60); this.t = 0; this.mx = 0; this.my = 0; }
+  constructor() { this.scene = new T.Scene(); this.scene.environment = ENV; lights(this.scene); this.camera = new T.PerspectiveCamera(35, 1, 0.05, 60); this.t = 0; this.mx = 0; this.my = 0; this.build(); }
   attach(el) {
-    if (this.ro) this.ro.disconnect(); if (this.mount) io.unobserve(this.mount);
-    this.mount = el; el.classList.add('has3d'); el.appendChild(this.canvas); io.observe(el); vis.set(el, true);
-    if (!this.r) { this.r = makeRenderer(this.canvas); this.scene.environment = makeEnv(this.r); lights(this.scene); this.build(); }
-    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el); this.resize();
-    if (!this._pm) { this._pm = 1; this.canvas.addEventListener('pointermove', e => { const b = this.canvas.getBoundingClientRect(); this.mx = (e.clientX - b.left) / b.width - 0.5; this.my = (e.clientY - b.top) / b.height - 0.5; }); this.canvas.addEventListener('pointerleave', () => { this.mx = this.my = 0; }); }
+    this.mount = el; el.classList.add('has3d');
+    el.addEventListener('pointermove', e => { const b = el.getBoundingClientRect(); this.mx = (e.clientX - b.left) / b.width - 0.5; this.my = (e.clientY - b.top) / b.height - 0.5; });
+    el.addEventListener('pointerleave', () => { this.mx = this.my = 0; });
+    if (this.onAttach) this.onAttach(el);
     if (this.sync) this.sync(el);
   }
-  resize() { const w = this.mount.clientWidth || 300, h = this.mount.clientHeight || 300; this.r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  frame(dt) { if (!this.mount || !this.mount.isConnected || !vis.get(this.mount)) return; this.t += dt; this.update(this.t, dt); this.r.render(this.scene, this.camera); }
 }
-
 /* ---------------- AI orb: gift box opens, glowing bon-bon floats out ---------------- */
 class Orb extends View {
   build() {
@@ -492,12 +487,11 @@ class Bonbon extends View {
     this.stage = new T.Group(); s.add(this.stage);
     this.cutL = new T.Plane(new T.Vector3(0, 0, -1), 0); this.cut = this.cutL.clone();   // stage-local cut; the stage turns so we see body + section
     this.sh = blob(3, 0.7); this.sh.position.y = -0.4; s.add(this.sh);
-    this.rotY = 0; this.vel = 0; this.pop = 1; this.drag = null;
-    const c = this.canvas; c.style.touchAction = 'pan-y';
-    c.addEventListener('pointerdown', e => { this.drag = { x: e.clientX, r: this.rotY }; });
+    this.rotY = -0.6; this.vel = 0.5; this.drag = null;
     W.addEventListener('pointerup', () => { this.drag = null; });
-    W.addEventListener('pointermove', e => { if (this.drag) { this.rotY = this.drag.r + (e.clientX - this.drag.x) * 0.01; this.rotY = Math.max(-1.1, Math.min(1.1, this.rotY)); } });
+    W.addEventListener('pointermove', e => { if (this.drag) { const now = performance.now(), dx = e.clientX - this.drag.x; this.vel = dx * 0.012 / Math.max(0.008, (now - this.drag.tm) / 1000); this.rotY += dx * 0.012; this.drag.x = e.clientX; this.drag.tm = now; } });
   }
+  onAttach(el) { el.style.touchAction = 'pan-y'; el.addEventListener('pointerdown', e => { this.drag = { x: e.clientX, tm: performance.now() }; this.vel = 0; }); }
   sync(el) {
     let cfg = {}; try { cfg = JSON.parse(el.dataset.cfg || '{}'); } catch (e) {}
     const key = JSON.stringify(cfg); if (key === this.key) return; this.key = key;
@@ -540,10 +534,11 @@ class Bonbon extends View {
   update(t, dt) {
     if (!this.main) return;
     this.anim = Math.min(1, (this.anim || 0) + dt * 1.3); const a = this.anim, ch = this.changed;
-    if (!this.drag) this.rotY += (Math.sin(t * 0.45) * 0.4 - this.rotY) * Math.min(1, dt * 1.5);
+    // smooth 360° spin; a flick with the finger/mouse spins it faster, then it eases back to its cruise speed
+    if (!this.drag) { this.vel += (0.55 - this.vel) * Math.min(1, dt * 0.9); this.rotY += this.vel * dt; }
     const bob = Math.sin(t * 1.4) * 0.06;
     const pop = (ch === 'shape' || ch === 'color' || ch === 'finish' || ch === 'shell') ? easeOutBack(a) : 1;
-    this.stage.rotation.y = -0.62 + this.rotY; this.main.position.y = -0.35 + bob; this.main.scale.setScalar(1.1 * (0.6 + 0.4 * pop));
+    this.stage.rotation.y = this.rotY; this.main.position.y = -0.35 + bob; this.main.scale.setScalar(1.1 * (0.6 + 0.4 * pop));
     this.stage.updateMatrixWorld(true); this.cut.copy(this.cutL).applyMatrix4(this.stage.matrixWorld);
     // layer planes follow the bon-bon; a freshly chosen layer "pours in" from below
     const hW = new T.Vector3(0, this.split, 0).applyMatrix4(this.main.matrixWorld).y;
@@ -552,22 +547,229 @@ class Bonbon extends View {
     if (ch === 'l2') this.l2Plane.constant = lerp(floor, hW, ss(0, 1, a));
     if (ch === 'l1') this.l1Ceil.constant = lerp(hW, top, ss(0, 1, a));
     if (this.dust) { this.dust.position.y = ch === 'dust' ? (1 - easeOutBack(a)) * 1.2 : 0; }
-    this.back.forEach((b, i) => { b.rotation.y = t * 0.6 + i * 2; b.position.y = 1.15 + Math.sin(t * 1.1 + i * 3) * 0.08; });
+    this.back.forEach((b, i) => { b.rotation.y = t * 0.7 + i * 2; b.rotation.z = Math.sin(t * 0.9 + i) * 0.12; b.position.y = 1.3 + Math.sin(t * 1.1 + i * 3) * 0.1; });
   }
 }
-const KINDS = { orb: Orb, story: Story, bonbon: Bonbon };
-
-/* ---------------- small live icons: one shared renderer, drawn into many canvases ---------------- */
-const ICON = 192;
-const iconScenes = new Map();
-function iconRenderer() {
-  if (iconR) return iconR;
-  const c = D.createElement('canvas'); iconR = makeRenderer(c, ICON, ICON); iconR.setPixelRatio(1); iconR.setSize(ICON, ICON, false);
-  iconR.userData = { env: makeEnv(iconR) }; return iconR;
+/* ---------------- shared gift box ---------------- */
+function roundBox(w, h, d, r) {
+  const sh = new T.Shape(), x = w / 2, z = d / 2;
+  sh.moveTo(-x + r, -z); sh.lineTo(x - r, -z); sh.quadraticCurveTo(x, -z, x, -z + r); sh.lineTo(x, z - r); sh.quadraticCurveTo(x, z, x - r, z);
+  sh.lineTo(-x + r, z); sh.quadraticCurveTo(-x, z, -x, z - r); sh.lineTo(-x, -z + r); sh.quadraticCurveTo(-x, -z, -x + r, -z);
+  const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 6 });
+  g.rotateX(-Math.PI / 2); return g;
 }
+const GOLD = () => new T.MeshPhysicalMaterial({ color: 0xe6c277, metalness: 1, roughness: 0.22, clearcoat: 1 });
+function giftBox(o = {}) {
+  const w = o.w || 1.6, h = o.h || 1.0, d = o.d || 1.6;
+  const body = choc(o.color || 0x3b2216, { roughness: 0.42, clearcoat: 0.6 }), gold = o.ribbon ? choc(o.ribbon, { roughness: 0.3 }) : GOLD();
+  const g = new T.Group();
+  g.add(new T.Mesh(roundBox(w, h, d, 0.1), body));
+  const rv = new T.Mesh(new T.BoxGeometry(w * 0.14, h + 0.02, d + 0.06), gold); rv.position.y = h / 2; g.add(rv);
+  const rh = new T.Mesh(new T.BoxGeometry(w + 0.06, h + 0.02, d * 0.14), gold); rh.position.y = h / 2; g.add(rh);
+  const lid = new T.Group(); lid.position.y = h; g.add(lid);
+  lid.add(new T.Mesh(roundBox(w + 0.16, h * 0.3, d + 0.16, 0.12), body));
+  const l1 = new T.Mesh(new T.BoxGeometry(w * 0.14, h * 0.3 + 0.03, d + 0.2), gold); l1.position.y = h * 0.15; lid.add(l1);
+  const l2 = new T.Mesh(new T.BoxGeometry(w + 0.2, h * 0.3 + 0.03, d * 0.14), gold); l2.position.y = h * 0.15; lid.add(l2);
+  const loop = new T.TorusGeometry(w * 0.16, w * 0.045, 12, 32);
+  [-1, 1].forEach(k => { const b = new T.Mesh(loop, gold); b.position.set(w * 0.15 * k, h * 0.3 + w * 0.11, 0); b.rotation.set(-0.4, 0, 0.5 * k); b.scale.set(1, 0.7, 1); lid.add(b); });
+  const knot = new T.Mesh(new T.SphereGeometry(w * 0.07, 16, 12), gold); knot.position.y = h * 0.3 + w * 0.05; lid.add(knot);
+  return { group: g, lid, h };
+}
+
+/* ---------------- flower tea in a glass teapot ---------------- */
+class Tea extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 1.9, 6.4); this.camera.lookAt(0, 0.95, 0);
+    const prof = []; for (let i = 0; i <= 30; i++) { const a = -Math.PI / 2 + i / 30 * Math.PI * 0.86; prof.push(new T.Vector2(Math.max(0.02, Math.cos(a) * 1.15), 0.95 + Math.sin(a) * 0.95)); }
+    prof.unshift(new T.Vector2(0, 0)); prof.push(new T.Vector2(0.5, 1.85), new T.Vector2(0.52, 1.95));
+    this.prof = prof;
+    const glass = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.16, envMapIntensity: 2.2, side: T.DoubleSide, depthWrite: false });
+    const pot = new T.Group(); s.add(pot); this.pot = pot;
+    const body = new T.Mesh(new T.LatheGeometry(prof, 64), glass); body.renderOrder = 10; pot.add(body);
+    const rim = new T.Mesh(new T.TorusGeometry(0.52, 0.03, 8, 64), glass); rim.rotation.x = Math.PI / 2; rim.position.y = 1.95; rim.renderOrder = 10; pot.add(rim);
+    const spout = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-0.95, 0.7, 0), new T.Vector3(-1.45, 1.0, 0), new T.Vector3(-1.7, 1.55, 0), new T.Vector3(-1.95, 1.75, 0)]), 24, 0.13, 12), glass); spout.renderOrder = 10; pot.add(spout);
+    const handle = new T.Mesh(new T.TorusGeometry(0.5, 0.07, 10, 40, Math.PI * 1.25), glass); handle.position.set(1.25, 1.05, 0); handle.rotation.z = -Math.PI * 0.62; handle.renderOrder = 10; pot.add(handle);
+    // lid
+    const lid = new T.Group(); pot.add(lid); this.lid = lid; lid.position.y = 1.95;
+    const lm = new T.Mesh(new T.SphereGeometry(0.56, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2.6), glass); lm.scale.y = 0.45; lm.renderOrder = 11; lid.add(lm);
+    const knob = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), glass); knob.position.y = 0.3; knob.renderOrder = 11; lid.add(knob);
+    // stand with tea-light
+    const stand = new T.Mesh(new T.CylinderGeometry(0.95, 1.05, 0.22, 48, 1, true), glass); stand.position.y = -0.12; stand.renderOrder = 10; s.add(stand);
+    const flame = new T.Sprite(new T.SpriteMaterial({ map: sparkTex(), color: 0xffb040, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); flame.position.set(0, -0.1, 0); flame.scale.set(0.35, 0.5, 1); s.add(flame); this.flame = flame;
+    // water (clipped at the current level) + its surface
+    this.level = new T.Plane(new T.Vector3(0, -1, 0), 0);
+    const wprof = prof.map(v => new T.Vector2(Math.max(0, v.x - 0.04), v.y));
+    this.waterMat = new T.MeshPhysicalMaterial({ color: 0xf0b850, roughness: 0.08, transparent: true, opacity: 0.5, clippingPlanes: [this.level], side: T.DoubleSide, depthWrite: false });
+    const water = new T.Mesh(new T.LatheGeometry(wprof, 48), this.waterMat); water.renderOrder = 5; pot.add(water);
+    this.surf = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshPhysicalMaterial({ color: 0xffd480, roughness: 0.05, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.surf.rotation.x = -Math.PI / 2; this.surf.renderOrder = 6; pot.add(this.surf);
+    this.stream = new T.Mesh(new T.CylinderGeometry(0.06, 0.05, 1, 12, 1, true), new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false })); pot.add(this.stream);
+    // the flower: bud + 3 rings of petals + golden heart
+    const fl = new T.Group(); pot.add(fl); this.flower = fl;
+    const budG = new T.IcosahedronGeometry(0.34, 3); { const p = budG.attributes.position; for (let i = 0; i < p.count; i++) { const v = new T.Vector3().fromBufferAttribute(p, i); v.multiplyScalar(1 + 0.08 * Math.sin(v.x * 30) * Math.sin(v.y * 27) * Math.sin(v.z * 25)); p.setXYZ(i, v.x, v.y, v.z); } budG.computeVertexNormals(); }
+    this.bud = new T.Mesh(budG, new T.MeshStandardMaterial({ color: 0x5e6b2a, roughness: 0.9 })); fl.add(this.bud);
+    const petalG = (len, wid) => { const g = new T.PlaneGeometry(wid, len, 4, 10); g.translate(0, len / 2, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / len, x = p.getX(i) / wid; p.setX(i, p.getX(i) * Math.sin(Math.PI * Math.min(1, y * 1.1 + 0.05))); p.setZ(i, y * y * len * 0.35 - Math.abs(x) * 0.05); } g.computeVertexNormals(); return g; };
+    const ring = (n, len, wid, c0, c1, open, tilt) => {
+      const g = petalG(len, wid), cl = []; for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / len; const c = new T.Color(c0).lerp(new T.Color(c1), y); cl.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new T.Float32BufferAttribute(cl, 3));
+      const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.55, emissive: 0x331018 });
+      return Array.from({ length: n }, (_, i) => { const piv = new T.Group(); piv.rotation.y = i / n * Math.PI * 2 + tilt; const pm = new T.Mesh(g, m); pm.renderOrder = 7; piv.add(pm); fl.add(piv); return { piv, pm, open }; });
+    };
+    this.rings = [ring(12, 0.95, 0.32, 0x9a1f4e, 0xff5a8c, 1.25, 0), ring(10, 0.75, 0.3, 0xd94f78, 0xffb3cc, 0.85, 0.3), ring(14, 0.5, 0.12, 0xf0a818, 0xfff08a, 0.45, 0.1)];
+    const heart = new T.Mesh(new T.SphereGeometry(0.13, 16, 12), new T.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.4, emissive: 0x553300 })); heart.position.y = 0.12; fl.add(heart); this.heart = heart;
+    // bubbles + steam
+    this.bub = new T.InstancedMesh(new T.SphereGeometry(0.03, 8, 6), new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0, transparent: true, opacity: 0.6, depthWrite: false }), 30); pot.add(this.bub);
+    this.bseed = Array.from({ length: 30 }, () => [rnd() * 6.28, Math.sqrt(rnd()) * 0.7, rnd()]);
+    this.steam = sparkles(26, 0.5, 0xffffff, 0.2); this.steam.material.opacity = 0.3; this.steam.position.set(-1.95, 1.9, 0); s.add(this.steam);
+    this.sh = blob(3.4, 0.6); this.sh.position.y = -0.24; s.add(this.sh);
+    this.stepEls = null; this.lastStep = -1;
+  }
+  onAttach(el) { this.stepEls = Array.from((el.closest('section') || D).querySelectorAll('.step')); W.MAVI && (W.MAVI.tea3d = true); }
+  update(t, dt) {
+    const C = 13, c = t % C;                      // 0-3.5 ball drops · 3.5-6.5 water · 6.5-12.2 bloom · 12.2-13 reset
+    const step = c < 3.5 ? 0 : c < 6.5 ? 1 : 2;
+    if (step !== this.lastStep && this.stepEls) { this.lastStep = step; this.stepEls.forEach(e => e.classList.toggle('on', +e.dataset.s === step)); }
+    const reset = ss(12.2, 13, c);
+    this.pot.rotation.y = Math.sin(t * 0.3) * 0.35 + this.mx * 0.6;
+    // lid lifts while the ball and water go in
+    const lidUp = ss(0.2, 0.8, c) * (1 - ss(6.0, 6.8, c));
+    this.lid.position.set(lidUp * 0.9, 1.95 + lidUp * 0.6, 0); this.lid.rotation.z = -lidUp * 0.6;
+    // ball falls with a bounce
+    const fall = ss(0.6, 1.9, c), bounce = Math.abs(Math.sin(ss(1.9, 3.2, c) * Math.PI * 2)) * (1 - ss(1.9, 3.2, c)) * 0.25;
+    const lvl = 0.05 + ss(3.5, 6.3, c) * 1.25 * (1 - reset);
+    const rise = ss(6.5, 8, c) * 0.35;
+    const floatY = c < 3.5 ? lerp(3.4, 0.32, fall * fall) + bounce : 0.32 + rise + Math.sin(t * 1.3) * 0.04;
+    this.flower.position.set(0, floatY, 0); this.flower.rotation.y += dt * (0.2 + ss(6.5, 9, c) * 0.4); this.flower.rotation.z = Math.sin(t * 0.9) * 0.06;
+    const bloom = ss(6.8, 10.5, c) * (1 - reset);
+    this.bud.scale.setScalar(Math.max(0.0001, (1 - bloom * 0.75) * (1 - reset * 0.9)));
+    this.rings.forEach((r, k) => { const b = ss(k * 0.12, 0.7 + k * 0.12, bloom); r.forEach((p, i) => { p.pm.rotation.x = lerp(-0.05, r[0].open + Math.sin(t * 1.6 + i) * 0.05 * b, easeOutBack(b) * 0.98 + 0.02 * b); p.piv.scale.setScalar(Math.max(0.0001, 0.25 + 0.75 * b)); p.piv.visible = b > 0.001; }); });
+    this.heart.scale.setScalar(Math.max(0.0001, bloom));
+    // water
+    this.level.constant = lvl + this.pot.position.y; this.surf.position.y = lvl;
+    let rr = 0; for (let i = 1; i < this.prof.length; i++) { const a = this.prof[i - 1], b = this.prof[i]; if (lvl >= a.y && lvl <= b.y) { rr = lerp(a.x, b.x, (lvl - a.y) / ((b.y - a.y) || 1)); break; } }
+    this.surf.scale.setScalar(Math.max(0.0001, rr - 0.04)); this.surf.visible = lvl > 0.08;
+    const brew = ss(6.5, 11, c); this.waterMat.color.setRGB(lerp(0.97, 0.88, brew), lerp(0.85, 0.55, brew), lerp(0.55, 0.22, brew)); this.waterMat.opacity = 0.22 + brew * 0.2;
+    const pour = c > 3.5 && c < 6.3;
+    this.stream.visible = pour; if (pour) { const top = 3.8; this.stream.position.set(0.1, (top + lvl) / 2, 0); this.stream.scale.y = top - lvl; }
+    const o = new T.Object3D();
+    this.bseed.forEach((q, i) => { const y = ((t * (0.25 + q[2] * 0.3) + q[2]) % 1) * Math.max(0.05, lvl - 0.1) + 0.08; o.position.set(Math.cos(q[0] + t * 0.3) * q[1], y, Math.sin(q[0] + t * 0.3) * q[1]); o.scale.setScalar(lvl > 0.2 ? 0.6 + q[2] : 0.0001); o.updateMatrix(); this.bub.setMatrixAt(i, o.matrix); });
+    this.bub.instanceMatrix.needsUpdate = true;
+    this.steam.tick(t); this.steam.visible = brew > 0.2; this.steam.position.y = 1.9 + Math.sin(t) * 0.05;
+    this.flame.scale.set(0.3 + Math.sin(t * 17) * 0.03, 0.45 + Math.sin(t * 13) * 0.05, 1);
+  }
+}
+
+/* ---------------- daily treasure chest: shakes, lid swings open, coins fly ---------------- */
+class Chest extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 2.2, 6.2); this.camera.lookAt(0, 0.65, 0);
+    const wood = new T.MeshPhysicalMaterial({ color: 0x6b3a1f, roughness: 0.55, clearcoat: 0.5, clearcoatRoughness: 0.3 }), gold = GOLD();
+    const g = new T.Group(); s.add(g); this.g = g;
+    g.add(new T.Mesh(roundBox(2.2, 1.05, 1.3, 0.1), wood));
+    [-0.75, 0.75].forEach(x => { const b = new T.Mesh(new T.BoxGeometry(0.14, 1.08, 1.36), gold); b.position.set(x, 0.53, 0); g.add(b); });
+    const band = new T.Mesh(new T.BoxGeometry(2.26, 0.1, 1.36), gold); band.position.y = 0.55; g.add(band);
+    const lock = new T.Mesh(new T.BoxGeometry(0.34, 0.42, 0.08), gold); lock.position.set(0, 0.8, 0.68); g.add(lock);
+    const hole = new T.Mesh(new T.CircleGeometry(0.06, 16), new T.MeshBasicMaterial({ color: 0x2b1a0b })); hole.position.set(0, 0.78, 0.725); g.add(hole);
+    // glowing gold inside
+    const pile = new T.Mesh(new T.SphereGeometry(0.95, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshPhysicalMaterial({ color: 0xf2c94c, metalness: 1, roughness: 0.3, emissive: 0x6a4500, emissiveIntensity: 0.6 }));
+    pile.scale.set(1.05, 0.28, 0.6); pile.position.y = 0.98; g.add(pile);
+    // lid: half cylinder hinged at the back
+    const lidP = new T.Group(); lidP.position.set(0, 1.05, -0.65); g.add(lidP); this.lid = lidP;
+    const lm = new T.Mesh(new T.CylinderGeometry(0.65, 0.65, 2.2, 40, 1, false, 0, Math.PI), wood); lm.rotation.z = Math.PI / 2; lm.rotation.y = Math.PI / 2; lm.position.z = 0.65; lm.scale.set(1, 1, 1);
+    lidP.add(lm);
+    [-0.75, 0.75].forEach(x => { const b = new T.Mesh(new T.CylinderGeometry(0.67, 0.67, 0.14, 40, 1, true, 0, Math.PI), gold); b.rotation.z = Math.PI / 2; b.rotation.y = Math.PI / 2; b.position.set(x, 0, 0.65); b.material.side = T.DoubleSide; lidP.add(b); });
+    const lk = new T.Mesh(new T.BoxGeometry(0.3, 0.26, 0.08), gold); lk.position.set(0, 0.02, 1.32); lidP.add(lk);
+    this.beam = new T.Mesh(new T.CylinderGeometry(0.9, 0.5, 2.6, 32, 1, true), new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    this.beam.position.y = 2.3; g.add(this.beam);
+    this.coins = new T.InstancedMesh(new T.CylinderGeometry(0.13, 0.13, 0.03, 20), GOLD(), 26); g.add(this.coins); this.cv = [];
+    this.sp = sparkles(40, 1.4, 0xffe2a0, 0.12); this.sp.position.y = 1.4; g.add(this.sp);
+    this.sh = blob(3.6, 0.7); this.sh.position.y = 0.01; s.add(this.sh);
+    this.open = 0; this.openT = -1;
+  }
+  sync(el) { const o = el.classList.contains('open'); if (o && this.openT === -1) { this.openT = this.t; this.burst = false; } if (!o) this.openT = -1; }
+  onAttach(el) { this.mo && this.mo.disconnect(); this.mo = new MutationObserver(() => this.sync(el)); this.mo.observe(el, { attributes: true, attributeFilter: ['class'] }); if (el.classList.contains('open')) { if (this.openT === -1) { this.openT = -99; this.burst = true; } } else this.openT = -1; }
+  update(t, dt) {
+    const since = this.openT < -50 ? 99 : this.openT < 0 ? -1 : t - this.openT;
+    let ang = 0, shake = 0;
+    if (since < 0) { const w = (t % 4.5); shake = w < 0.6 ? Math.sin(w * 40) * 0.04 * (1 - w / 0.6) : 0; ang = 0.05 + Math.max(0, Math.sin(t * 2)) * 0.06; }
+    else { shake = since < 0.6 ? Math.sin(since * 50) * 0.07 : 0; const k = ss(0.55, 1.3, since); ang = k * 1.95 + Math.sin(Math.max(0, since - 1.3) * 9) * 0.12 * Math.exp(-Math.max(0, since - 1.3) * 3); }
+    this.lid.rotation.x = -ang; this.g.rotation.z = shake; this.g.rotation.y = Math.sin(t * 0.5) * 0.35 + this.mx * 0.6; this.g.position.y = Math.sin(t * 1.5) * 0.04;
+    this.beam.material.opacity = since < 0 ? 0 : ss(0.7, 1.4, since) * (0.35 + Math.sin(t * 3) * 0.08);
+    this.sp.visible = since > 0.7; this.sp.tick(t);
+    if (since > 0.7 && !this.burst) { this.burst = true; this.cv = Array.from({ length: 26 }, () => ({ p: new T.Vector3((rnd() - 0.5) * 1.2, 1.1, (rnd() - 0.5) * 0.6), v: new T.Vector3((rnd() - 0.5) * 3, 4 + rnd() * 3, (rnd() - 0.2) * 2.5), r: new T.Euler(rnd() * 6, rnd() * 6, 0), age: 0 })); }
+    const o = new T.Object3D(); let n = 0;
+    this.cv.forEach(c => { c.age += dt; if (c.age > 2.4) return; c.v.y -= 9.8 * dt; c.p.addScaledVector(c.v, dt); if (c.p.y < 0.05) { c.p.y = 0.05; c.v.y *= -0.35; c.v.x *= 0.7; c.v.z *= 0.7; } c.r.x += dt * 8; c.r.y += dt * 5;
+      o.position.copy(c.p); o.rotation.copy(c.r); o.scale.setScalar(c.age > 2 ? (2.4 - c.age) / 0.4 : 1); o.updateMatrix(); this.coins.setMatrixAt(n++, o.matrix); });
+    this.coins.count = n; this.coins.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/* ---------------- corporate gift box with the company logo, turning 360° ---------------- */
+class Corp extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 2.4, 6.4); this.camera.lookAt(0, 0.85, 0);
+    const b = giftBox({ w: 2.1, h: 1.35, d: 2.1, color: 0x3b2216 }); s.add(b.group); this.box = b;
+    this.lc = D.createElement('canvas'); this.lc.width = 512; this.lc.height = 256; this.lt = new T.CanvasTexture(this.lc); this.lt.colorSpace = T.SRGBColorSpace; this.drawLogo(null);
+    const pm = new T.MeshStandardMaterial({ map: this.lt, roughness: 0.5 });
+    [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach(a => { const p = new T.Mesh(new T.PlaneGeometry(1.3, 0.65), pm); const piv = new T.Group(); piv.rotation.y = a; p.position.set(0, 0.6, 1.085); piv.add(p); b.group.add(piv); });
+    this.sp = sparkles(40, 2, 0xffe2a0, 0.1); this.sp.position.y = 1.2; s.add(this.sp);
+    this.sh = blob(4, 0.7); this.sh.position.y = 0.01; s.add(this.sh); this.logoSrc = null;
+  }
+  drawLogo(img) {
+    const x = this.lc.getContext('2d'); x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 512, 256);
+    if (img) { const k = Math.min(440 / img.width, 200 / img.height); x.drawImage(img, 256 - img.width * k / 2, 128 - img.height * k / 2, img.width * k, img.height * k); }
+    else { x.fillStyle = '#8a6a3e'; x.textAlign = 'center'; x.font = '600 64px "Playfair Display", Georgia, serif'; x.fillText('LOGO', 256, 150); }
+    this.lt.needsUpdate = true;
+  }
+  update(t) {
+    const src = (W.MAVI && W.MAVI._corpLogo) || '';
+    if (src !== this.logoSrc) { this.logoSrc = src; if (src) { const im = new Image(); im.onload = () => this.drawLogo(im); im.src = src; } else this.drawLogo(null); }
+    this.box.group.rotation.y = t * 0.55 + this.mx * 0.8; this.box.group.position.y = Math.sin(t * 1.3) * 0.08;
+    const up = Math.max(0, Math.sin(t * 0.8)); this.box.lid.position.y = this.box.h + Math.pow(up, 3) * 0.35; this.box.lid.rotation.z = Math.pow(up, 3) * 0.08;
+    this.sp.tick(t);
+  }
+}
+
+/* ---------------- Bloom Club side decorations ---------------- */
+class ClubL extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 2.6, 8); this.camera.lookAt(0, 1.2, 0);
+    const g = new T.Group(); s.add(g); this.g = g;
+    this.boxes = [[0x6b1027, -0.95, 0, 1.4], [0x3b2216, 0.95, 0, 1.3], [0xc9a227, 0, 1.45, 1.1]].map(([c, x, y, sz], i) => {
+      const b = giftBox({ w: sz, h: sz * 0.7, d: sz, color: c, ribbon: i === 2 ? 0x6b1027 : null }); b.group.position.set(x, y, i === 2 ? 0 : 0.1); b.group.rotation.y = i * 0.7; g.add(b.group); return b; });
+    this.sp = sparkles(40, 2.2, 0xffe2a0, 0.12); this.sp.position.y = 1.5; s.add(this.sp);
+    this.sh = blob(4.5, 0.6); s.add(this.sh);
+  }
+  update(t) {
+    this.g.rotation.y = Math.sin(t * 0.4) * 0.6 + this.mx;
+    this.boxes.forEach((b, i) => { b.group.position.y = (i === 2 ? 1.0 : 0) + Math.abs(Math.sin(t * 1.6 + i * 1.2)) * 0.15; b.group.rotation.y = i * 0.7 + Math.sin(t * 0.8 + i) * 0.3; b.lid.position.y = b.h + Math.pow(Math.max(0, Math.sin(t * 1.1 + i * 2)), 4) * 0.3; });
+    this.sp.tick(t);
+  }
+}
+class ClubR extends View {
+  build() {
+    const s = this.scene; this.camera.position.set(0, 2.4, 7.6); this.camera.lookAt(0, 0.9, 0);
+    const c = giftBox({ w: 1.3, h: 0.9, d: 1.3, color: 0xc9a227, ribbon: 0x6b1027 }); c.group.position.y = 0.3; s.add(c.group); this.c = c;
+    const cols = [0xc2185b, 0x1e88a8, 0xc9a227, 0x8fae3e, 0x4a2a1a, 0xefe3c8, 0xe889a8, 0x6a3fa0, 0xe07a2e];
+    this.ring = new T.Group(); this.ring.position.y = 1.0; s.add(this.ring);
+    this.balls = cols.map((col, i) => { const m = new T.Mesh(new T.SphereGeometry(0.24, 32, 20), choc(col, { roughness: 0.14 })); m.scale.y = 0.88; this.ring.add(m); return m; });
+    this.sp = sparkles(40, 2.2, 0xffe2a0, 0.12); this.sp.position.y = 1.2; s.add(this.sp);
+    this.sh = blob(4, 0.6); s.add(this.sh);
+  }
+  update(t) {
+    this.balls.forEach((b, i) => { const a = i / this.balls.length * Math.PI * 2 + t * 0.6; b.position.set(Math.cos(a) * 1.75, Math.sin(a * 2 + t) * 0.25, Math.sin(a) * 0.9); b.rotation.y = t * 2 + i; });
+    this.ring.rotation.z = Math.sin(t * 0.5) * 0.15;
+    this.c.group.rotation.y = t * 0.7; this.c.lid.position.y = this.c.h + Math.pow(Math.max(0, Math.sin(t * 1.3)), 4) * 0.35;
+    this.sp.tick(t);
+  }
+}
+const KINDS = { orb: Orb, story: Story, bonbon: Bonbon, tea: Tea, chest: Chest, corp: Corp, clubL: ClubL, clubR: ClubR };
+
+/* ---------------- small live icons (same renderer, one scene per key) ---------------- */
+const iconScenes = new Map();
 function iconScene(key) {
   let s = iconScenes.get(key); if (s) return s;
-  const r = iconRenderer(); s = new T.Scene(); s.environment = r.userData.env; lights(s);
+  s = new T.Scene(); s.environment = ENV; lights(s);
   const cam = new T.PerspectiveCamera(30, 1, 0.05, 30); s.userData.cam = cam;
   const [kind, a, b, c] = key.split('|');
   if (kind === 'bb') {          // glossy box bon-bon of a flavour colour
@@ -613,34 +815,45 @@ function iconScene(key) {
   }
   iconScenes.set(key, s); return s;
 }
-let lastIcon = 0;
-function drawIcons(t) {
-  if (t - lastIcon < (LITE ? 50 : 33)) return; lastIcon = t;
-  const groups = new Map();
-  icons.forEach(c => { if (vis.get(c) && c.isConnected) { const k = c.dataset.b3i; (groups.get(k) || groups.set(k, []).get(k)).push(c); } });
-  if (!groups.size) return;
-  const r = iconRenderer(), src = r.domElement;
-  groups.forEach((list, key) => {
-    let s; try { s = iconScene(key); } catch (e) { console.warn('icon', key, e); list.forEach(c => c.removeAttribute('data-b3i')); return; }
-    if (s.userData.tick) s.userData.tick(t / 1000);
-    r.render(s, s.userData.cam);
-    list.forEach(c => {
-      const w = Math.round(c.clientWidth * Math.min(2, W.devicePixelRatio || 1)) || 96;
-      if (c.width !== w) { c.width = c.height = w; }
-      const g = c.getContext('2d'); g.clearRect(0, 0, w, w); g.drawImage(src, 0, 0, w, w);
-      if (!c.classList.contains('on')) c.classList.add('on');
-    });
-  });
-}
 
-/* ---------------- loop ---------------- */
-let prev = 0;
-function loop(now) {
-  requestAnimationFrame(loop);
-  if (!now) return;
+
+/* ---------------- frame loop: draw every visible piece into its rectangle ---------------- */
+let prev = 0, lw = 0, lh = 0, slow = 0, fast = 0;
+const camAspect = (cam, a) => { if (Math.abs(cam.aspect - a) > 1e-3) { cam.aspect = a; cam.updateProjectionMatrix(); } };
+function rectOf(el, vw, vh) {
+  if (!el || !el.isConnected) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 4 || r.height < 4 || r.bottom < -40 || r.top > vh + 40 || r.right < 0 || r.left > vw) return null;
+  if (el.closest('.closed,[hidden],.rv:not(.in)')) return null;
+  return r;
+}
+function draw(scene, cam, r, vh) {
+  const x = r.left, y = vh - r.bottom, w = r.width, h = r.height;
+  R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); R.clear(false, true, true);
+  camAspect(cam, w / h); R.render(scene, cam);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - (prev || now)) / 1000); prev = now;
   if (D.hidden) return;
-  const step = REDUCE ? dt * 0.25 : dt;
-  views.forEach(v => { try { v.frame(step); } catch (e) { console.warn(e); } });
-  drawIcons(REDUCE ? now * 0.25 : now);
+  const vw = D.documentElement.clientWidth, vh = innerHeight;
+  if (vw !== lw || vh !== lh) { lw = vw; lh = vh; R.setSize(vw, vh, false); }
+  R.setScissorTest(false); R.clear(true, true, true); R.setScissorTest(true);
+  views.forEach((v, k) => {
+    const r = rectOf(v.mount, vw, vh); if (!r) return;
+    try { v.t += dt; v.update(v.t, dt); draw(v.scene, v.camera, r, vh); } catch (e) { console.warn('3D', k, e); views.delete(k); v.mount && v.mount.classList.remove('has3d'); }
+  });
+  const ticked = new Set(), ts = now / 1000;
+  icons.forEach(el => {
+    const r = rectOf(el, vw, vh); if (!r) return;
+    const key = el.dataset.b3i; let s;
+    try { s = iconScene(key); } catch (e) { console.warn('icon', key, e); icons.delete(el); return; }
+    if (!ticked.has(key)) { ticked.add(key); s.userData.tick && s.userData.tick(ts); }
+    draw(s, s.userData.cam, r, vh);
+    if (!el.classList.contains('on')) el.classList.add('on');
+  });
+  // keep it smooth on weaker graphics: lower the resolution a little if frames get slow, raise it back when there is room
+  if (dt > 0.024) { slow++; fast = 0; } else if (dt < 0.0125) { fast++; slow = 0; }
+  if (slow > 40 && PR > 0.75) { PR = Math.max(0.75, PR - 0.25); R.setPixelRatio(PR); R.setSize(vw, vh, false); slow = 0; }
+  if (fast > 240 && PR < Math.min(W.devicePixelRatio || 1, 1.5)) { PR = Math.min(PR + 0.25, Math.min(W.devicePixelRatio || 1, 1.5)); R.setPixelRatio(PR); R.setSize(vw, vh, false); fast = 0; }
 }

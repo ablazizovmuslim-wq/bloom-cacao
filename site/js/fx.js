@@ -4,7 +4,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var pref = 'auto'; try { pref = localStorage.getItem('mavi_anim') || 'auto'; } catch (e) {}
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || pref === 'off';
+  var reduce = pref === 'off';   // the site's own setting decides (Sozlamalar → Animatsiya), so a Windows "no animations" switch doesn't freeze the shop
   if (pref === 'off') document.documentElement.classList.add('still');
   var fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
   var lite = pref === 'lite' || pref === 'off' || (pref !== 'full' && (matchMedia('(max-width: 820px), (pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4));
@@ -122,7 +122,7 @@
   /* tea steps cycle */
   var stI = 0;
   setInterval(function () {
-    var tea = $('#choy'); if (!tea || !tea.classList.contains('play') || tea.classList.contains('off')) return;
+    var tea = $('#choy'); if (!tea || !tea.classList.contains('play') || tea.classList.contains('off') || (window.MAVI && MAVI.tea3d)) return;
     $$('.tea .step').forEach(function (s) { s.classList.toggle('on', +s.dataset.s === stI); }); stI = (stI + 1) % 3;
   }, 2600);
 
