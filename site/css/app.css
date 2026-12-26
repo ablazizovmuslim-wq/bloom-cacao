@@ -473,7 +473,8 @@ body[data-mode=day] .rcard p{color:#5e4329}
 .msg.u{align-self:flex-end;background:#4a2f1a;color:#f6e6bb;border-bottom-right-radius:4px}
 .msg.a{align-self:flex-start;background:#fff;border:1px solid #e6d8bd;border-bottom-left-radius:4px}
 .chatf{display:flex;gap:8px;padding:10px;border-top:1px solid #e6d8bd}
-.chatf input{flex:1;min-height:44px;padding:0 14px;border:1px solid #cfae73;border-radius:999px;background:#fff;font-size:16px}
+.chatf input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid #cfae73;border-radius:999px;background:#fff;font-size:16px;color:#1d120a;-webkit-text-fill-color:#1d120a;caret-color:#1d120a;color-scheme:light}
+.chatf input::placeholder{color:#7d6750;-webkit-text-fill-color:#7d6750;opacity:1}
 .chatf .ibtn{color:#4a2f1a;border-color:#cfae73}
 
 /* toasts, demo tag */

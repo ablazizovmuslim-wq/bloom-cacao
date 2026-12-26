@@ -159,7 +159,7 @@ function onEvents(events) {
     else if (e.type === 'order_photo') {
       const to = e.user && e.user.tgId, url = String(e.url || '');
       if (to && /^\//.test(url) && PUBLIC_URL) tg('sendPhoto', { chat_id: to, photo: PUBLIC_URL + url, parse_mode: 'HTML',
-        caption: '📸 <b>Buyurtmangiz #' + e.order.id + ' tayyor!</b>\nOpamiz uni siz uchun qadoqladi 🤍',
+        caption: '📸 <b>Buyurtmangiz #' + e.order.id + ' tayyor!</b>\nUni siz uchun mehr bilan qadoqladik 🤍',
         reply_markup: kb([[{ text: '👍 Koʻrish va javob berish', url: PUBLIC_URL + '/#track-' + e.order.pass }], [{ text: '🏷 Shokolad pasporti', url: PUBLIC_URL + '/#pass-' + e.order.pass }]]) });
     }
     else if (e.type === 'review_new') toAdmins('⭐ Yangi sharh (' + e.review.stars + '/5) — ' + h(e.review.name) + '\n«' + h(e.review.text) + '»', kb([[{ text: '✅ Chiqarish', callback_data: 'rv:' + e.review.id + ':1' }, { text: '🙈 Yashirish', callback_data: 'rv:' + e.review.id + ':0' }]]));
@@ -181,7 +181,7 @@ async function onUpdate(u) {
     if (String(q.data).startsWith('c:')) {
       tg('answerCallbackQuery', { callback_query_id: q.id });
       if (q.data === 'c:menu') { delete humanMode[from]; return sendMenu(from); }
-      if (q.data === 'c:human') { humanMode[from] = true; return tg('sendMessage', { chat_id: from, text: '💬 Yozing — xabaringizni toʻgʻridan-toʻgʻri opamizga yetkazaman.' }); }
+      if (q.data === 'c:human') { humanMode[from] = true; return tg('sendMessage', { chat_id: from, text: '💬 Yozing — xabaringizni toʻgʻridan-toʻgʻri menejerga yetkazaman.' }); }
       return;
     }
     if (ADMIN_CHATS.indexOf(from) < 0) return tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Ruxsat yoʻq' });
@@ -411,7 +411,7 @@ setInterval(channelCron, 5 * 60 * 1000);
 db.tgConvos = db.tgConvos || {};
 const DN = { andijon_sh: 'Andijon shahri', andijon_t: 'Andijon tumani', asaka: 'Asaka', baliqchi: 'Baliqchi', boz: 'Boʻz', buloqboshi: 'Buloqboshi', izboskan: 'Izboskan', jalaquduq: 'Jalaquduq', xojaobod: 'Xoʻjaobod', qorgontepa: 'Qoʻrgʻontepa', marhamat: 'Marhamat', oltinkol: 'Oltinkoʻl', paxtaobod: 'Paxtaobod', shahrixon: 'Shahrixon', ulugnor: 'Ulugʻnor', xonobod: 'Xonobod shahri' };
 function customerMenu() {
-  const row1 = [{ text: '🍫 Menyu', callback_data: 'c:menu' }, { text: '💬 Opa bilan', callback_data: 'c:human' }];
+  const row1 = [{ text: '🍫 Menyu', callback_data: 'c:menu' }, { text: '💬 Menejer', callback_data: 'c:human' }];
   if (!PUBLIC_URL) return kb([row1]);
   const shop = /^https:/.test(PUBLIC_URL) ? { text: '🛍 Doʻkonni ochish', web_app: { url: PUBLIC_URL } } : { text: '🛍 Saytda buyurtma', url: PUBLIC_URL };
   return kb([[shop], row1]);
@@ -468,7 +468,7 @@ async function salesAgent(m) {
     'Answer with JSON only: {"lang":"uz|ru|en (language of your reply)","reply":"text to send","photos":["up to 3 product ids to show, optional"],"order":null or {"confirmed":true/false,"lines":[{"id":"p1","qty":1}],"name":"","phone":"","district":"","address":"","date":"","time":"","comment":""}}';
   let out;
   try { const raw = await claude(system, conv, 700); out = JSON.parse(raw.match(/\{[\s\S]*\}/)[0]); }
-  catch (e) { out = { reply: 'Kechirasiz, hozir javob bera olmadim. Opamizga yozib qoʻyaman 🙏' }; humanMode[chatId] = true; }
+  catch (e) { out = { reply: 'Kechirasiz, hozir javob bera olmadim. Menejerga yozib qoʻyaman 🙏' }; humanMode[chatId] = true; }
   let reply = String(out.reply || '').slice(0, 1500);
   if (out.order && out.order.confirmed) {
     const o = out.order, ctx = { events: [], now: Date.now() };
@@ -476,7 +476,7 @@ async function salesAgent(m) {
     try {
       const order = L.handle(db, 'order', { lines: (o.lines || []).map((l) => ({ type: 'product', id: l.id, qty: l.qty })), name: o.name, phone: o.phone, district: o.district, address: o.address, date: o.date || today, time: o.time, comment: '[Telegram agent] ' + (o.comment || ''), pay: 'cash' }, ctx);
       save(); onEvents(ctx.events);
-      reply += '\n\n✅ Buyurtma #' + order.id + ' qabul qilindi. Toʻlanadi: ' + fmt(order.toPay) + ' soʻm. Opamiz tez orada bogʻlanadi!';
+      reply += '\n\n✅ Buyurtma #' + order.id + ' qabul qilindi. Toʻlanadi: ' + fmt(order.toPay) + ' soʻm. Menejer tez orada bogʻlanadi!';
       conv.push({ role: 'assistant', content: JSON.stringify({ reply, placed: order.id }) });
       db.tgConvos[chatId] = [];
     } catch (e) {
