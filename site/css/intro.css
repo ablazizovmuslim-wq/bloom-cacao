@@ -51,7 +51,7 @@ html.introing body{overflow:hidden}
 .ihang{position:absolute;left:0;right:0;top:100%;height:16vh;background:linear-gradient(180deg,#100703,#4c2212 80%)}
 .ihang::before{content:'';position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:15vh;background:linear-gradient(180deg,rgba(16,7,3,0),#100703)}
 .idr{position:absolute;left:50%;top:calc(100% - 48px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 14%);mask-image:linear-gradient(180deg,transparent,#000 14%);width:max(100vw,900px);max-width:none;height:auto;transform-origin:50% 0;will-change:transform}
-.iui{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;transition:opacity .2s;z-index:3}
+.iui{position:absolute;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;transition:opacity .2s;z-index:3}
 .iui.off{opacity:0;pointer-events:none}
 .iui button{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border:1px solid rgba(230,194,119,.45);border-radius:20px;background:rgba(24,12,7,.72);color:#fbe9c8;font:500 14px/1 Jost,sans-serif;letter-spacing:.03em;cursor:pointer}
 .iui button[hidden]{display:none}
@@ -60,7 +60,10 @@ html.introing body{overflow:hidden}
 @media (max-width:480px){.ilb{font-size:12px;gap:5px}.ilb i{width:11px}}
 .wide .ilb{font-size:clamp(14px,2.2vh,20px)}.wide .ilb i{width:34px}
 @media (max-height:700px){#loader:not(.wide) .iwb{top:6%}}
-.iui .isnd{background:linear-gradient(180deg,#f3d98f,#d2a24c);color:#3a1d0c;border-color:#f6e3a8;font-weight:500;animation:isnd 1.5s ease-in-out infinite}
-.iui .isnd:hover{background:linear-gradient(180deg,#ffe9ae,#dcae58)}
-@keyframes isnd{50%{transform:scale(1.045)}}
-@media (max-width:380px){.iui{gap:7px}.iui button{padding:0 12px;font-size:13px}}
+.iui .ient{height:54px;padding:0 26px 0 28px;border-radius:27px;font-size:18px;gap:12px;background:linear-gradient(180deg,#f7e2a4,#d2a24c);color:#3a1d0c;border-color:#fbedc0;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 26px rgba(240,200,120,.28);animation:ient 1.7s ease-in-out infinite}
+.iui .ient:hover{background:linear-gradient(180deg,#ffeeb8,#e0b25c)}
+.iui .ient svg{width:20px;height:20px;stroke-width:2}
+.iui.wait .ient{animation-duration:1.05s}
+@keyframes ient{50%{transform:scale(1.05)}}
+#loader.wide .iui{justify-content:flex-start;left:7vw;right:auto;bottom:15vh}
+@media (max-height:700px){#loader:not(.wide) .iui{bottom:12px}#loader:not(.wide) .ient{height:48px;font-size:16px}}

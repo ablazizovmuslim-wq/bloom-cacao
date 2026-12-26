@@ -19,30 +19,38 @@
     c: [['Hammasi', 'siz uchun'], ['И всё это', 'для вас'], ['And all of it', 'for you']],
     // the welcome itself is always in Uzbek, in every language of the site (text and voice)
     d: [[brand, 'Xush kelibsiz!'], [brand, 'Xush kelibsiz!'], [brand, 'Xush kelibsiz!']], e: [[brand, 'Yana xush kelibsiz!'], [brand, 'Yana xush kelibsiz!'], [brand, 'Yana xush kelibsiz!']],
-    l: [['Malina', 'Pista', 'Shokolad'], ['Малина', 'Фисташка', 'Шоколад'], ['Raspberry', 'Pistachio', 'Chocolate']], skip: ['Oʻtkazish', 'Пропустить', 'Skip'], snd: ['Ovoz bilan koʻrish', 'Смотреть со звуком', 'Watch with sound']
+    l: [['Malina', 'Pista', 'Shokolad'], ['Малина', 'Фисташка', 'Шоколад'], ['Raspberry', 'Pistachio', 'Chocolate']], enter: ['Saytga kirish', 'Войти на сайт', 'Enter the site']
   };
   I.on = I.ran = true; H.classList.add('introing');
   var $ = function (s) { return ld.querySelector(s); }, end = false;
-  function finish() { if (end) return; end = true; I.on = false; H.classList.remove('introing'); H.classList.add('introd'); ld.remove(); out(); setTimeout(function () { snd.close(); }, 1500); }
+  function finish() { if (end) return; end = true; loops.forEach(function (x) { x.cancel(); }); I.on = false; H.classList.remove('introing'); H.classList.add('introd'); ld.remove(); out(); setTimeout(function () { snd.close(); }, 1500); }
 
-  /* ---------- sound: composed here, no files. Browsers allow it only after a touch, so there is a button ---------- */
+  /* ---------- sound: composed here, no files. Browsers allow it only after a touch: the "enter the site" button is that touch,
+     so the welcome is always spoken at the moment of entering ---------- */
   var snd = (function () {
-    var AC = W.AudioContext || W.webkitAudioContext, ac = null, bus, pan, nb, cues = [], vo = {}, raw = {}, me = { cues: cues }, off = get('localStorage', 'bc_sound') === 'off' || still;
+    var AC = W.AudioContext || W.webkitAudioContext, ac = null, bus, pan, nb, cues = [], vo = {}, raw = {}, said = [], KEY = again ? 'w_e' : 'w_d', me = { cues: cues }, off = get('localStorage', 'bc_sound') === 'off' || still;
     function tone(t, f, d, g, type, to) { var o = ac.createOscillator(), a = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d * .8); a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(g, t + .012); a.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(a); a.connect(bus); o.start(t); o.stop(t + d + .05); }
     function air(t, d, g, f0, f1, q) { if (!nb) { nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); for (var c = nb.getChannelData(0), i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; } var s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = nb; s.loop = true; b.type = 'bandpass'; b.Q.value = q || 1; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + d); a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(g, t + d * .35); a.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b); b.connect(a); a.connect(bus); s.start(t); s.stop(t + d + .05); }
     me.F = {
       boom: function (t) { tone(t, 150, .5, .5, 'sine', 42); air(t, .16, .18, 900, 200); }, splash: function (t) { tone(t, 170, .35, .4, 'sine', 55); air(t, .55, .22, 500, 2600, .7); [520, 700, 610, 880].forEach(function (f, i) { tone(t + .12 + i * .07, f, .1, .07, 'sine', f * 1.7); }); },
       whoosh: function (t) { air(t, .5, .16, 300, 3200, 1.2); }, pop: function (t, k) { var f = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568][k]; tone(t, f, .35, .13); tone(t, f * 2, .2, .05, 'triangle'); }, key: function (t) { air(t, .045, .3, 2600, 1800, 1.2); tone(t, 170, .06, .08, 'sine', 70); },
-      say: function (t, k) { var b = vo[k]; if (!b) return; var s = ac.createBufferSource(), a = ac.createGain(); a.gain.value = 1.1; s.buffer = b; s.connect(a); a.connect(ac.destination); s.start(t); bus.gain.setTargetAtTime(.3, t - .02, .05); bus.gain.setTargetAtTime(.75, t + b.duration, .12); },
+      say: function (t, k) { var b = vo[k]; if (!b) return; var s = ac.createBufferSource(), a = ac.createGain(); a.gain.value = 1.1; s.buffer = b; s.connect(a); a.connect(ac.destination); s.start(t); said.push(s); bus.gain.setTargetAtTime(.3, t - .02, .05); bus.gain.setTargetAtTime(.75, t + b.duration, .12); },
       ding: function (t) { [1318.5, 1976].forEach(function (f, i) { tone(t + i * .06, f, .9, .1); }); }, chord: function (t, k) { [[262, 330, 392], [220, 330, 440], [175, 262, 349], [262, 392, 523, 659, 784]][k].forEach(function (f, i) { tone(t + i * .035, f, k === 3 ? 2.6 : 1.7, .085, 'triangle'); tone(t + i * .035, f * 2, 1.2, .03); }); }
     };
-    function plan() { var now = I.time(), t = ac.currentTime + .03; cues.forEach(function (c) { var d = (c[0] - now) * SP; if (d >= -.02) me.F[c[1]](t + Math.max(0, d), c[2]); }); $('.isnd').hidden = true; }
+    function newBus() { if (bus) bus.gain.setTargetAtTime(0, ac.currentTime, .02); bus = ac.createGain(); bus.gain.value = .8; bus.connect(pan || ac.destination); }
+    function plan(words) { var now = I.time(), t = ac.currentTime + .03; cues.forEach(function (c) { var d = (c[0] - now) * SP; if (d >= -.02 && (words || c[1] !== 'say')) me.F[c[1]](t + Math.max(0, d), c[2]); }); }
+    // the welcome right now: at the tap on the button
+    function welcome() { newBus(); said.forEach(function (x) { try { x.stop(); } catch (e) {} }); said = []; plan(false); if (I.time() > 5.4) me.F.chord(ac.currentTime + .03, 3); me.F.say(ac.currentTime + .05, KEY); I.heard = !!vo[KEY]; }
     // Shirin's words for the clip: fetched with the pictures, decoded when the sound is switched on
     me.words = function (l, ks) { if (off || get('localStorage', 'bc_voice') === 'off' ) return; ks.forEach(function (k) { var u = /w_[de]/.test(k) ? 'uz' : l; if (u === 'en') return; raw[k] = fetch('voice/s2/' + u + '/' + k + '.mp3').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }); }); };
     function ready() { var all = Promise.all(Object.keys(raw).map(function (k) { return raw[k].then(function (b) { return b && new Promise(function (ok) { ac.decodeAudioData(b.slice(0), function (x) { vo[k] = x; ok(); }, ok); }); }); })); return Promise.race([all, new Promise(function (ok) { setTimeout(ok, 500); })]); }
-    function go() { if (me.live || !I.time || end) return; me.live = true; ready().then(function () { if (end) return; if (me.again) me.again(); if (I.time() < 5.5) I.heard = true; plan(); }); }
-    me.start = function () { if (off || !AC || me.live) return; try { if (!ac) { ac = new AC(); bus = ac.createGain(); bus.gain.value = .8; pan = ac.createStereoPanner ? ac.createStereoPanner() : null; if (pan) { var l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = .28; lg.gain.value = .55; l.connect(lg); lg.connect(pan.pan); l.start(); bus.connect(pan); pan.connect(ac.destination); } else bus.connect(ac.destination); } } catch (e) { return; } if (ac.state === 'running') go(); else ac.resume().then(go).catch(function () {}); };
-    me.usable = !off && !!AC; me.close = function () { if (ac) ac.close().catch(function () {}); }; return me;
+    function go() { if (me.live || !I.time || end) return; me.live = true; ready().then(function () { if (end) return; if (me.now) welcome(); else { if (I.time() < 5.5) I.heard = !!vo[KEY]; plan(true); } }); }
+    me.start = function (now) {      // now: say the welcome at once; otherwise the sound joins the clip where it is
+      if (off || !AC) return; if (now) me.now = true; if (me.live) { if (now) welcome(); return; }
+      try { if (!ac) { ac = new AC(); pan = ac.createStereoPanner ? ac.createStereoPanner() : null; if (pan) { var l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = .28; lg.gain.value = .55; l.connect(lg); lg.connect(pan.pan); l.start(); pan.connect(ac.destination); } newBus(); } } catch (e) { return; }
+      if (ac.state === 'running') go(); else ac.resume().then(go).catch(function () {});
+    };
+    me.close = function () { if (ac) ac.close().catch(function () {}); }; return me;
   })();
 
   if (still) { ld.classList.add('calm'); $('.lword').textContent = brand; setTimeout(finish, 1300); return; }
@@ -57,7 +65,7 @@
   Promise.race([Promise.all([all, min, fonts]), late]).then(function () { play(true); }, function () { min.then(function () { play(false); }); }).catch(function (e) { console.warn('intro', e); finish(); });
 
   /* ---------- the clip ---------- */
-  var SP = .92, TT = 8.3, OUT = 7.3, anims = [];      // SP: real seconds per clip second
+  var SP = .92, TT = 8.3, OUT = 7.1, anims = [], outs = [], loops = [];      // SP: real seconds per clip second
   function el(cls, html, par) { var e = D.createElement('div'); e.className = cls; if (html) e.innerHTML = html; (par || cam).appendChild(e); return e; }
   function size(e, w, h) { e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.margin = (-h / 2) + 'px 0 0 ' + (-w / 2) + 'px'; return e; }
   function T(x, y, s, r, sy) { return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + (r || 0) + 'deg) scale(' + s + ',' + (sy == null ? s : sy) + ')'; }
@@ -86,7 +94,7 @@
       l.textContent = w[0]; k.innerHTML = ws.map(function () { return '<b></b>'; }).join(' '); ws.forEach(function (x, j) { k.children[j].textContent = x; });
       k.style.fontSize = '100px'; var fs = Math.min(100 * mx / (k.offsetWidth || 1), side ? (typed ? vh * .2 : 150) : vh * (wide ? .15 : .115)); k.style.fontSize = fs.toFixed(1) + 'px'; l.style.fontSize = Math.max(22, Math.min(fs * .46, 46)).toFixed(1) + 'px';
       if (!typed) tl(l, [[t0, T(0, 26, 1), 0, OU], [t0 + .32, T(0, 0, 1), 1], [t1, T(0, -6, 1), 1, IN], [t1 + .16, T(0, -40, 1), 0]]);
-      for (var j = 0; j < ws.length; j++) { var t = t0 + (typed ? 0 : .26) + j * .2; tl(k.children[j], [[t, T(0, 0, 1.55, j % 2 ? 4 : -4), 0, OU], [t + .26, T(0, 0, 1), 1], [t1 + j * .04, T(0, 0, 1.05), 1, IN], [Math.min(TT, t1 + .2 + j * .04), T(0, -30, 1.3), typed ? 1 : 0]]); }
+      for (var j = 0; j < ws.length; j++) { var t = t0 + (typed ? 0 : .26) + j * .2; var wk = [[t, T(0, 0, 1.55, j % 2 ? 4 : -4), 0, OU], [t + .26, T(0, 0, 1), 1]]; if (!typed) wk.push([t1 + j * .04, T(0, 0, 1.05), 1, IN], [Math.min(TT, t1 + .2 + j * .04), T(0, -30, 1.3), 0]); tl(k.children[j], wk); }
       return b;
     }
 
@@ -133,7 +141,7 @@
       strip(g, 'g_wave', 5, 1, gw, gh, 5.3, .092, Array.from({ length: 32 }, function (_, n) { return seq[n % 8]; }));
       // everything flies out of the box, then petals keep falling
       for (i = 0; i < (lite ? 20 : 34); i++) { var an = -Math.PI / 2 + (rnd() - .5) * 2.7, v = (.45 + .75 * rnd()) * u, k = [4, 6, 5, 0, 4, 1, 5, 6, 2, 4][i % 10], w2 = u * (.09 + .10 * rnd()), t2 = 5.27 + .1 * rnd(), dx = Math.cos(an) * v * (wide ? 1.35 : 1), dy = Math.sin(an) * v, ro = rnd() * 360, p2 = item(k, w2, 0, Math.abs(dx) < u * .5 || i % 2 ? deep : front), t3 = Math.min(TT, t2 + 1.9 + rnd()); tl(p2, [[t2, T(0, u * .3, .1, ro), 0, OU], [t2 + .06, T(x1 * .15 + dx * .1, u * .3 + dy * .15, .3, ro), 1, OU], [t2 + .6, T(x1 + dx * .85, u * .22 + dy, 1, ro + 200), 1, 'cubic-bezier(.45,0,.8,.6)'], [t3, T(x1 + dx * 1.25, vh * .62, 1, ro + 420), 1]]); }
-      pics.i_drip.className = 'idr'; var hang = el('ihang', '', pan); hang.appendChild(pics.i_drip); tl(pics.i_drip, [[OUT, 'translate3d(-50%,0,0) scaleY(.5)', 1, OU], [OUT + .5, 'translate3d(-50%,0,0) scaleY(1.45)', 1, IO], [OUT + .95, 'translate3d(-50%,0,0) scaleY(1)', 1]]);
+      pics.i_drip.className = 'idr'; var hang = el('ihang', '', pan); hang.appendChild(pics.i_drip); outs.push([pics.i_drip, [{ transform: 'translate3d(-50%,0,0) scaleY(.5)', easing: OU }, { transform: 'translate3d(-50%,0,0) scaleY(1.45)', offset: .5, easing: IO }, { transform: 'translate3d(-50%,0,0) scaleY(1)' }]]);
     }
 
     snd.words(['uz', 'ru', 'en'][lang], full ? ['w_a', 'w_b', 'w_c', 'w_d'] : [again ? 'w_e' : 'w_d']); if (full) q.push([.6, 'say', 'w_a'], [1.98, 'say', 'w_b'], [3.72, 'say', 'w_c']); q.push([5.46, 'say', again ? 'w_e' : 'w_d']);
@@ -151,22 +159,39 @@
     tl(glow, [[0, T(0, 0, .5), .5], [.42, T(0, 0, .6), .6, OU], [.6, T(0, 0, 1.1), 1], [3.44, T(0, 0, 1), .75, OU], [3.52, T(0, 0, 1.35), 1], [4.0, T(0, 0, 1), .7], [5.24, T(0, 0, .8), .6, OU], [5.36, T(X1 * .5, 0, 1.6), 1], [6.2, T(X1, 0, 1.2), .85]]);
     var fl = el('ifl', '', pan); tl(fl, [[.41, 'none', 0], [.43, 'none', .22, OU], [.62, 'none', 0], [3.45, 'none', 0], [3.48, 'none', .5, OU], [3.8, 'none', 0], [5.24, 'none', 0], [5.28, 'none', .8, OU], [5.75, 'none', 0]]);
     if (!ok) el('ihang', '', pan);
-    var cut = tl(pan, [[OUT, 'translate3d(0,0,0)', 1, 'cubic-bezier(.7,0,.25,1)'], [TT, 'translate3d(0,-' + (vh * 1.16 + pan.querySelector('.ihang').offsetHeight * 1.5).toFixed(0) + 'px,0)', 1]]);
+    outs.push([pan, [{ transform: 'translate3d(0,0,0)', easing: 'cubic-bezier(.7,0,.25,1)' }, { transform: 'translate3d(0,-' + (vh * 1.16 + pan.querySelector('.ihang').offsetHeight * 1.5).toFixed(0) + 'px,0)' }]]);
 
-    /* buttons: sound and skip. A scroll or a key also skips, a tap anywhere turns the sound on */
-    var ui = el('iui', '<button type="button" class="isnd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg><span></span></button><button type="button" class="iskip"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l8 7-8 7zM18 5v14"/></svg></button>', ld);
-    ui.querySelector('.isnd span').textContent = X.snd[lang]; ui.querySelector('.iskip span').textContent = X.skip[lang]; ui.querySelector('.isnd').hidden = !snd.usable;
-    I.time = function () { return (cut.currentTime || 0) / 1000 / SP; };
+    /* one button from the first second: "enter the site". A tap on it bursts the box open, Shirin says the welcome and the curtain rises.
+       A tap anywhere else only joins the sound in. Nobody has to wait for the end of the clip. */
+    var ui = el('iui', '<button type="button" class="ient"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>', ld), clk = anims[0], entered = false, held = 0, y0t = null;
+    ui.querySelector('span').textContent = X.enter[lang];
+    I.time = function () { return (clk.currentTime || 0) / 1000 / SP; };
     I.seek = function (t) { anims.forEach(function (x) { x.pause(); x.currentTime = t * SP * 1000; }); };     // used by the tests
     function show() { H.classList.remove('introing'); }
-    function skip() { if (end || I.time() >= OUT) return; from = OUT; show(); requestAnimationFrame(function () { anims.forEach(function (x) { x.currentTime = OUT * SP * 1000; }); }); }
-    ui.querySelector('.iskip').addEventListener('click', function (e) { e.stopPropagation(); skip(); }); // the sound button plays the clip again from its start, a tap elsewhere joins the sound in where the clip is
-    ['pointerup', 'click'].forEach(function (n) { ld.addEventListener(n, function (e) { if (e.target.closest('.iskip')) return; if (!snd.live) snd.again = e.target.closest('.isnd') ? restart : null; snd.start(); }); });
-    ld.addEventListener('wheel', skip, { passive: true }); ld.addEventListener('touchmove', skip, { passive: true }); addEventListener('keydown', function (e) { if (!end && /^(Escape|Enter| |ArrowDown|PageDown)$/.test(e.key)) skip(); });
+    function run(at) { var t0 = D.timeline.currentTime; anims.forEach(function (x) { x.currentTime = at * SP * 1000; x.play(); }); if (t0 != null) anims.forEach(function (x) { try { x.startTime = t0 - at * SP * 1000; } catch (e) {} }); }
+    function curtain(ms) { entered = true; clearTimeout(held); ui.classList.add('off'); setTimeout(function () { var last; if (end) return; show(); outs.forEach(function (o) { last = o[0].animate(o[1], { duration: 920, fill: 'both' }); }); last.finished.then(finish, finish); setTimeout(finish, 2500); }, ms); }
+    function enter(tap) {
+      if (entered || end) return; entered = true; var early = I.time() < 5.15, told = I.heard && I.time() > 5.5; if (early) run(5.2);
+      setTimeout(show, early ? 700 : 0); if (tap && !told) snd.start(true); curtain(early ? 1550 : tap && !told ? 650 : 60);
+    }
+    // the last picture stays alive while it waits for the visitor
+    function hold() {
+      if (ok) {
+        loops.push(pics.g_wave.animate([0, 1, 2, 3, 4, 3, 2, 1].reduce(function (a, f, n) { var x = 'translate3d(' + (-f * gw) + 'px,0,0)'; a.push({ offset: n / 8, transform: x }, { offset: Math.min(1, (n + .999) / 8), transform: x }); return a; }, []), { duration: 740, iterations: Infinity }));
+        loops.push(g.animate([{ transform: T(x1, gy, 1, -1) }, { transform: T(x1, gy - 7, 1, 1.4) }], { duration: 950, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+        for (var n = 0; n < (lite ? 6 : 11); n++) { var f = item(n % 3 ? 4 : 5, u * (.08 + .07 * rnd()), 0, deep), x = (rnd() - .5) * vw * .95, a = rnd() * 360; f.style.opacity = 1; loops.push(f.animate([{ transform: T(x, -vh * .62, 1, a) }, { transform: T(x + u * .2 * (rnd() - .5), vh * .62, 1, a + 260) }], { duration: 5200 + 3000 * rnd(), delay: 700 * n, iterations: Infinity, fill: 'both' })); }
+      }
+      loops.push(ray.animate([{ transform: T(X1, 0, 1.15, 160) }, { transform: T(X1, 0, 1.15, 520) }], { duration: 52000, iterations: Infinity })); held = setTimeout(function () { enter(false); }, 15000);
+    }
+    ui.querySelector('.ient').addEventListener('click', function (e) { e.stopPropagation(); enter(true); });
+    ld.addEventListener('pointerdown', function (e) { y0t = e.clientY; });
+    ['pointerup', 'click', 'touchend'].forEach(function (n) { ld.addEventListener(n, function (e) { if (entered || e.target.closest('.ient')) return; if (held || (n === 'pointerup' && y0t != null && Math.abs(e.clientY - y0t) > 40)) enter(true); else snd.start(); }); });      // a swipe also enters
+    ld.addEventListener('wheel', function () { enter(false); }, { passive: true }); addEventListener('keydown', function (e) { if (!end && /^(Escape|Enter| |ArrowDown|PageDown)$/.test(e.key)) enter(true); });
     if (W.INTRO_HOLD) { I.seek(from); return; }
-    var B0 = from, late2 = 0, restart = function () { from = B0; H.classList.add('introing'); ui.classList.remove('off'); go(); }, go = function () { clearTimeout(late2); late2 = setTimeout(finish, (TT - from) * SP * 1000 + 4000); var t0 = D.timeline.currentTime; anims.forEach(function (x) { x.currentTime = from * SP * 1000; x.play(); }); if (t0 != null) anims.forEach(function (x) { try { x.startTime = t0 - from * SP * 1000; } catch (e) {} }); snd.start(); };
-    requestAnimationFrame(function () { requestAnimationFrame(go); });      // one frame to upload the pictures, then everything starts together
-    cut.finished.then(finish).catch(function () {}); var iv = setInterval(function () { if (end) { clearInterval(iv); return; } var t = I.time(); if (t > 6.35) show(); if (t > OUT) ui.classList.add('off'); }, 60);
-    late2 = setTimeout(finish, (TT - from) * SP * 1000 + 6000);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { if (!entered) { run(from); snd.start(); } }); });      // one frame to upload the pictures, then everything starts together
+    var iv = setInterval(function () {
+      if (end || entered) { clearInterval(iv); return; } var t = I.time(); if (t > 6.35) show();
+      if (t > OUT && I.heard) { clearInterval(iv); curtain(0); } else if (t > OUT && !ui.classList.contains('wait')) ui.classList.add('wait'); if (t >= TT - .06) { clearInterval(iv); hold(); }
+    }, 50);
   }
 })();
