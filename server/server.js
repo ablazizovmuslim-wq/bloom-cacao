@@ -493,7 +493,7 @@ async function salesAgent(m) {
 }
 
 /* ---------------- HTTP ---------------- */
-const MIME = { '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.mp3': 'audio/mpeg', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 function send(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(b); }
 function readBody(req, limit) {
   return new Promise((ok, bad) => {
@@ -703,7 +703,7 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(SITE)) { res.writeHead(403); return res.end(); }
     if (p === '/admin') file = path.join(SITE, 'admin.html');
     const versioned = url.searchParams.get('v') === assetVersion() && /\.(js|css)$/.test(file);
-    return serveFile(res, file, versioned || /[\\/]js[\\/]vendor[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg|ico)$/.test(file) ? 'public, max-age=604800' : 'no-cache', req);
+    return serveFile(res, file, versioned || /[\\/]js[\\/]vendor[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg|ico|mp3)$/.test(file) ? 'public, max-age=604800' : 'no-cache', req);
   } catch (e) {
     console.error(e); if (!res.headersSent) send(res, 500, { error: e.message === 'too_big' ? 'too_big' : 'server' });
   }

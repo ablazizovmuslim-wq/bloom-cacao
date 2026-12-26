@@ -8,12 +8,12 @@
     back: ['Yana keldingiz, xursandman! Bugun nima qilamiz?', 'Вы снова здесь, как приятно! Что сделаем сегодня?', 'You are back, how nice! What shall we make today?'],
     b_box: ['Ha, yigʻamiz', 'Да, соберём', 'Yes, let’s'], b_gift: ['Sovgʻa tanlab bering', 'Подберите подарок', 'Pick a gift for me'], b_look: ['Oʻzim koʻraman', 'Сам посмотрю', 'Just looking'],
     menu: ['Qaysi taʼm yoqadi? Aytsangiz, bittasini tavsiya qilaman.', 'Какой вкус любите? Скажите, и я посоветую.', 'Which taste do you like? Tell me and I will suggest one.'], t_sweet: ['Shirin', 'Сладкий', 'Sweet'], t_bitter: ['Achchiq', 'Горький', 'Bitter'], t_sour: ['Mevali', 'С кислинкой', 'Fruity'],
-    box0: ['Keling, boshlaymiz! Birinchi boʻlib {0} qoʻyamizmi?', 'Давайте начнём! Первым положим {0}?', 'Let’s begin! Shall we put {0} first?'],
+    box0: ['Keling, boshlaymiz! Birinchi boʻlib {0} qoʻyamizmi?', 'Давайте начнём! Первый вкус — {0}?', 'Let’s begin! Shall we put {0} first?'],
     next: ['Endi {0} qoʻyamizmi? Yonida chiroyli turadi.', 'Теперь {0}? Рядом будет красиво.', 'Now {0}? It will look lovely next to it.'], next2: ['Bu yerga {0} qanday?', 'А сюда {0}?', 'How about {0} here?'], next3: ['Mana bunday qilsak-chi: {0}?', 'А если вот так: {0}?', 'What if we do it like this: {0}?'],
-    half: ['Yarmi tayyor, zoʻr ketyapmiz! Endi {0}?', 'Половина готова, отлично идём! Теперь {0}?', 'Half is ready, we are doing great! Now {0}?'], one: ['Yana bittasi qoldi! Oxiriga {0} qoʻyamizmi?', 'Остался последний! Положим {0}?', 'Just one left! Shall we finish with {0}?'],
+    half: ['Yarmi tayyor, zoʻr ketyapmiz! Endi {0}?', 'Половина готова, отлично идём! Теперь {0}?', 'Half is ready, we are doing great! Now {0}?'], one: ['Yana bittasi qoldi! Oxiriga {0} qoʻyamizmi?', 'Остался последний! Пусть будет {0}?', 'Just one left! Shall we finish with {0}?'],
     full: ['Vauuu, zoʻr yigʻildi! 🎉 Juda chiroyli boks boʻldi.', 'Вау, как здорово собрали! 🎉 Очень красивый бокс.', 'Wow, beautifully done! 🎉 What a lovely box.'],
     b_put: ['Qoʻyamiz', 'Положим', 'Put it'], b_other: ['Boshqasi', 'Другой', 'Another'], b_auto: ['✨ Oʻzingiz yigʻing', '✨ Соберите сами', '✨ You finish it'], b_cart: ['🛒 Savatga', '🛒 В корзину', '🛒 Add to cart'], b_rib: ['Lentani almashtiramiz', 'Сменим ленту', 'Change the ribbon'], b_again: ['Yana bittasini yigʻamiz', 'Соберём ещё один', 'Build another'],
-    auto: ['Xoʻp, qarab turing!', 'Хорошо, смотрите!', 'All right, watch!'], rm: ['Mayli, oldik. Oʻrniga {0}?', 'Хорошо, убрали. Вместо него {0}?', 'Okay, removed. {0} instead?'],
+    auto: ['Xoʻp, qarab turing!', 'Хорошо, смотрите!', 'All right, watch!'], rm: ['Mayli, oldik. Oʻrniga {0}?', 'Хорошо, убрали. Вместо него — {0}?', 'Okay, removed. {0} instead?'],
     rib: ['Bu lenta juda yarashdi!', 'Эта лента очень идёт!', 'This ribbon suits it so well!'], velvet: ['Baxmal quti — juda nafis tanlov.', 'Бархатная коробка — очень изысканно.', 'The velvet box is a very elegant choice.'], std: ['Shokolad rang quti — klassika.', 'Шоколадная коробка — классика.', 'The chocolate box is a classic.'], size: ['{0} talik boks. Nimadan boshlaymiz — {1}?', 'Бокс на {0} шт. С чего начнём — {1}?', 'A box of {0}. What first — {1}?'],
     carted: ['Savatga soldim! Yana nima qilamiz?', 'Положила в корзину! Что делаем дальше?', 'It is in the cart! What next?'],
     f_pista: ['Pista — yashil va yongʻoqli.', 'Фисташка — зелёная и ореховая.', 'Pistachio — green and nutty.'], f_bodom: ['Bodom — qarsildoqqina!', 'Миндаль — приятно хрустит!', 'Almond — a nice crunch!'], f_malina: ['Malina — ozgina nordonlik zoʻr.', 'Малина — лёгкая кислинка кстати.', 'Raspberry — a little tartness is great.'], f_asal: ['Asal — mayin shirinlik.', 'Мёд — мягкая сладость.', 'Honey — a gentle sweetness.'], f_qora: ['Qora shokolad — chuqur taʼm.', 'Тёмный шоколад — глубокий вкус.', 'Dark chocolate — a deep taste.'], f_oq: ['Oq shokolad — qaymoqdek.', 'Белый шоколад — как сливки.', 'White chocolate — like cream.'], f_moviy: ['Moviy — boksning yulduzi!', 'Голубой — звезда бокса!', 'Blue — the star of the box!'],
@@ -23,17 +23,19 @@
     kit: ['Idishchalarga nima solamiz? Men karamel va pistani tanlardim.', 'Что положим в баночки? Я бы выбрала карамель и фисташку.', 'What goes in the cups? I would choose caramel and pistachio.'], kitc: ['Zoʻr, idishcha toʻldi!', 'Отлично, баночка наполнена!', 'Great, the cup is filled!'],
     tea: ['Choyga qaysi shokolad mos? Tanlang, juftini topaman. Yoki taymerni yoqaman.', 'Какой шоколад к чаю? Выберите, найду пару. Или включу таймер.', 'Which chocolate goes with tea? Pick one and I will match it, or start the timer.'], b_timer: ['⏱ Taymer', '⏱ Таймер', '⏱ Timer'],
     toy: ['Toʻy boʻlsa, tabriklayman! Mehmonlar sonini yozing, hisoblab beraman.', 'Если у вас той, поздравляю! Укажите число гостей, я посчитаю.', 'A wedding? Congratulations! Enter the number of guests and I will do the maths.'],
-    cart: ['Savatga tushdi! 🛒', 'В корзине! 🛒', 'In the cart! 🛒'], b_open: ['Savatni ochish', 'Открыть корзину', 'Open the cart'], idle: ['Yordam kerakmi? Men shu yerdaman.', 'Нужна помощь? Я рядом.', 'Need a hand? I am right here.'], hide: ['Mayli, kerak boʻlsam rasmimni bosing.', 'Хорошо. Понадоблюсь — нажмите на мой портрет.', 'Okay. Tap my picture when you need me.'], name: ['Shirin — yordamchi qiz', 'Ширин — помощница', 'Shirin, your helper'], b_hide: ['Yashirish', 'Скрыть', 'Hide']
+    cart: ['Savatga tushdi! 🛒', 'В корзине! 🛒', 'In the cart! 🛒'], b_open: ['Savatni ochish', 'Открыть корзину', 'Open the cart'], idle: ['Yordam kerakmi? Men shu yerdaman.', 'Нужна помощь? Я рядом.', 'Need a hand? I am right here.'], hide: ['Mayli, kerak boʻlsam rasmimni bosing.', 'Хорошо. Понадоблюсь — нажмите на мой портрет.', 'Okay. Tap my picture when you need me.'], v_on: ['Ovozini yoqish', 'Включить голос', 'Turn the voice on'], v_off: ['Ovozini oʻchirish', 'Выключить голос', 'Turn the voice off'], name: ['Shirin — yordamchi qiz', 'Ширин — помощница', 'Shirin, your helper'], b_hide: ['Yashirish', 'Скрыть', 'Hide']
   };
   var T = function (k) { var a = arguments; return (X[k] || [k, k, k])[lang()].replace(/\{(\d)\}/g, function (_, i) { return a[+i + 1]; }); };
-  var FR = { idle: 3, point: 3, think: 2, wave: 5, cheer: 5 }, still = FX.reduce, el, bub, txt, act, box, imgs = {}, pose = 'idle', fr = 0, timer = 0, blinkT = 0, talking = false, hideT = 0, typeT = 0, seen = {}, lastSay = 0, on = false, sug = null;
+  var FR = { idle: 3, point: 3, think: 2, wave: 5, cheer: 5 }, still = FX.reduce, el, bub, txt, act, box, imgs = {}, pose = 'idle', fr = 0, timer = 0, blinkT = 0, typing = false, voiced = false, V = M.voice, hideT = 0, typeT = 0, seen = {}, lastSay = 0, on = false, sug = null;
   try { seen = JSON.parse(sessionStorage.getItem('bc_gz') || '{}'); } catch (e) {}
 
   function build() {
-    el = document.createElement('div'); el.className = 'gz out'; el.innerHTML = '<div class="gzs" role="status"><div class="gzt"><span class="gh" aria-hidden="true"></span><span class="gl"></span></div><div class="gza"></div><button type="button" class="gzx">×</button></div><button type="button" class="gzb"><span class="gzi"></span></button>';
+    el = document.createElement('div'); el.className = 'gz out'; el.innerHTML = '<div class="gzs" role="status"><div class="gzt"><span class="gh" aria-hidden="true"></span><span class="gl"></span></div><div class="gza"></div><button type="button" class="gzv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/><path class="m" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button><button type="button" class="gzx">×</button></div><button type="button" class="gzb"><span class="gzi"></span></button>';
     document.body.appendChild(el); bub = $('.gzs', el); txt = $('.gl', el); act = $('.gza', el); box = $('.gzi', el);
     $('.gzx', el).setAttribute('aria-label', M.t('close')); $('.gzb', el).setAttribute('aria-label', T('name'));
     $('.gzx', el).addEventListener('click', function () { shut(); });
+    var vb = $('.gzv', el), vl = function () { vb.classList.toggle('off', !V.on); vb.setAttribute('aria-pressed', V.on); vb.setAttribute('aria-label', T(V.on ? 'v_off' : 'v_on')); vb.title = T(V.on ? 'v_off' : 'v_on'); }; vl();
+    vb.addEventListener('click', function (e) { e.stopPropagation(); V.set(!V.on); vl(); if (V.on && parts) speak(); });
     $('.gzb', el).addEventListener('click', function () { if (bub.classList.contains('on') && !docked) { shut(); return; } if (docked) SEC[docked](); else menu(); });
     document.documentElement.classList.add('hasgz');
   }
@@ -50,25 +52,27 @@
     if (pose === 'wave' || pose === 'cheer') { timer = setInterval(function () { if (document.hidden) return; var k = n++ % 8; frame(k < 5 ? k : 8 - k); if (n > (pose === 'wave' ? 26 : 40)) setPose('idle'); }, pose === 'wave' ? 85 : 65); return; }
     timer = setInterval(function () {     // talk while the text is being typed, blink now and then
       if (document.hidden) return; n++;
-      if (pose !== 'think' && talking) { frame(n % 2 ? (pose === 'idle' ? 2 : 0) : (pose === 'idle' ? 0 : 2)); return; }
+      if (pose !== 'think' && (typing || voiced)) { frame(n % 2 ? (pose === 'idle' ? 2 : 0) : (pose === 'idle' ? 0 : 2)); return; }
       var rest = pose === 'point' ? 2 : 0; if (n > blinkT) { frame(1); blinkT = n + 18 + Math.random() * 26; } else frame(rest);
     }, 130);
   }
   function busy() { return !$('#modal').hidden || document.querySelector('.drawer.open,.mob.open') || !$('#chat').hidden || document.querySelector('.mapov'); }
   var DOCK = { boks: '#boxApp', bonbon: '#bonbonApp', plitka: '#barApp' }, docked = null;
-  function shut(hard) { clearTimeout(hideT); if (docked && hard !== true) { act.innerHTML = ''; return; } clearInterval(typeT); talking = false; bub.classList.remove('on'); }
+  function shut(hard) { clearTimeout(hideT); if (hard !== undefined || !docked) parts = null; V.stop(); if (docked && hard !== true) { act.innerHTML = ''; return; } clearInterval(typeT); typing = false; bub.classList.remove('on'); }
   function place(id) {        // walk from the corner into the builder, and back
     var h = DOCK[id] && document.querySelector(DOCK[id] + ' .gzslot'); if (docked === (h ? id : null)) return false;
     shut(true); docked = h ? id : null; (h || document.body).appendChild(el); el.classList.toggle('dock', !!h); setPose('idle'); return !!h;
   }
-  function say(text, o) {
-    o = o || {}; if (!el || !on || busy()) return; clearInterval(typeT); clearTimeout(hideT); lastSay = Date.now(); seq++;
+  var parts = null;
+  function speak() { voiced = false; V.say(parts, function () { voiced = true; }, function () { voiced = false; }); }
+  function say(text, o) {       // text: one sentence or a list of them (each has its own recording)
+    o = o || {}; if (!el || !on || busy()) return; parts = [].concat(text).filter(Boolean); text = parts.join(' '); speak(); clearInterval(typeT); clearTimeout(hideT); lastSay = Date.now(); seq++;
     $('.gh', el).textContent = text; txt.textContent = ''; act.innerHTML = '';
     (o.btns || []).forEach(function (b) { var x = document.createElement('button'); x.type = 'button'; x.textContent = b[0]; x.addEventListener('click', function (e) { e.stopPropagation(); b[1](); }); act.appendChild(x); });
     bub.classList.add('on'); setPose(o.pose || 'idle');
-    if (still) txt.textContent = text; else { var ch = Array.from(text), i = 0; talking = true; typeT = setInterval(function () { i += 2; txt.textContent = ch.slice(0, i).join(''); if (i >= ch.length) { clearInterval(typeT); talking = false; } }, 34); }
+    if (still) txt.textContent = text; else { var ch = Array.from(text), i = 0; typing = true; typeT = setInterval(function () { i += 2; txt.textContent = ch.slice(0, i).join(''); if (i >= ch.length) { clearInterval(typeT); typing = false; } }, 34); }
     if (o.jump && !still) { el.classList.remove('jump'); void el.offsetWidth; el.classList.add('jump'); setTimeout(function () { el.classList.remove('jump'); }, 1700); }
-    if (!docked) hideT = setTimeout(shut, o.ms || (o.btns ? 14000 : 5200));
+    if (!docked) hideT = setTimeout(shut, Math.max(o.ms || (o.btns ? 14000 : 5200), V.len(parts) * 1000 + 900));
   }
   function to(id) { shut(); var s = document.getElementById(id); if (s) s.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }
   function menu() { say(T('idle'), { pose: 'wave', btns: [[T('b_box'), function () { to('boks'); seen.boks = 0; }], [T('b_gift'), function () { shut(); M.openChat('sell'); }], [T('b_hide'), minimise]] }); }
@@ -85,7 +89,7 @@
   function offer(k, pre) {
     sug = sug || choose(); var b = M.boxApi.get(), n = b.cells.filter(Boolean).length, left = b.size - n;
     if (!k) k = left === 1 ? 'one' : n === Math.ceil(b.size / 2) ? 'half' : n === 0 ? 'box0' : ['next', 'next2', 'next3'][n % 3];
-    say((pre ? pre + ' ' : '') + (k === 'size' ? T('size', b.size, fl(sug)) : T(k, fl(sug))), { pose: n % 3 === 1 ? 'think' : 'point', ms: 22000, btns: [[T('b_put'), function () { var s = sug; sug = null; M.boxApi.put(s); }], [T('b_other'), function () { sug = choose(sug); offer('next2'); }], [T('b_auto'), auto]] });
+    say([pre, k === 'size' ? T('size', b.size, fl(sug)) : T(k, fl(sug))], { pose: n % 3 === 1 ? 'think' : 'point', ms: 22000, btns: [[T('b_put'), function () { var s = sug; sug = null; M.boxApi.put(s); }], [T('b_other'), function () { sug = choose(sug); offer('next2'); }], [T('b_auto'), auto]] });
   }
   var autoOn = false;
   function auto() { autoOn = true; say(T('auto'), { pose: 'point', ms: 3500 }); (function go() { var b = M.boxApi.get(); if (b.cells.filter(Boolean).length >= b.size) return; M.boxApi.put(choose()); setTimeout(go, 330); })(); }

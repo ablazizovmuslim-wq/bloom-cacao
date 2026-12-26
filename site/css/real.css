@@ -78,13 +78,16 @@
 @keyframes gzbr{from{transform:none}to{transform:scale(1.012,.985)}}
 .gz.jump .gzi{animation:gzj .55s cubic-bezier(.3,.7,.4,1) 3}
 @keyframes gzj{0%,100%{transform:scale(1.05,.93)}45%{transform:translateY(-15%) scale(.97,1.04)}}
-.gzs{position:absolute;right:46%;bottom:calc(100% - 26px);width:max-content;max-width:min(270px,calc(100vw - 74px));padding:13px 34px 13px 16px;border-radius:20px 20px 5px 20px;background:#fffaf0;color:#3e2a18;font:500 16px/1.38 Jost,system-ui,sans-serif;box-shadow:0 14px 36px rgba(50,25,10,.28),0 0 0 1px #ecd9b4;pointer-events:auto;transform-origin:92% 100%;transition:transform .3s cubic-bezier(.3,1.5,.5,1),opacity .2s;opacity:0;transform:scale(.3)}
+.gzs{position:absolute;right:46%;bottom:calc(100% - 26px);width:max-content;max-width:min(270px,calc(100vw - 74px));padding:13px 66px 13px 16px;border-radius:20px 20px 5px 20px;background:#fffaf0;color:#3e2a18;font:500 16px/1.38 Jost,system-ui,sans-serif;box-shadow:0 14px 36px rgba(50,25,10,.28),0 0 0 1px #ecd9b4;pointer-events:auto;transform-origin:92% 100%;transition:transform .3s cubic-bezier(.3,1.5,.5,1),opacity .2s;opacity:0;transform:scale(.3)}
 .gzs.on{opacity:1;transform:none}
 .gzs:not(.on){pointer-events:none}
 .gzt{display:grid}
 .gzt>*{grid-area:1/1}
 .gzt .gh{visibility:hidden}
 .gzx{position:absolute;right:2px;top:2px;width:34px;height:34px;border:0;background:none;color:#9a7a50;font-size:19px;line-height:1;cursor:pointer}
+.gzv{position:absolute;right:32px;top:2px;width:34px;height:34px;padding:8px;border:0;background:none;color:#9a7a50;cursor:pointer}
+.gzv svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gzv .m,.gzv.off .w{display:none}.gzv.off .m{display:block}
 .gza{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .gza:empty{display:none}
 .gza button{min-height:40px;padding:0 14px;border:1px solid #cfae73;border-radius:999px;background:#fff;color:#4a2f1a;font:500 14px Jost,sans-serif;cursor:pointer}
@@ -100,10 +103,12 @@ html:not(.hasgz) .gzslot{display:none}
 .gz.dock .gzb{flex:none;width:150px}
 .gz.dock .gzs{order:2;position:relative;right:auto;bottom:auto;flex:1;width:auto;max-width:none;align-self:center;border-radius:20px 20px 20px 5px;transform-origin:0 80%;pointer-events:auto}
 .gz.dock .gzx{display:none}
-.gz.dock .gzs{padding-right:16px}
+.gz.dock .gzs{padding-right:40px}
+.gz.dock .gzv{right:3px}
+.gzs .gza{margin-right:-48px}.gz.dock .gzs .gza{margin-right:-24px}
 .rth{position:absolute;left:-7px;top:-1px;width:60px!important;height:auto!important}
 .rcup{position:relative;display:block;width:64px;height:64px;margin:-6px auto -4px}
 .rcup img,.rcup canvas{position:absolute;inset:0;width:100%;height:100%}
-@media (max-width:720px){.gz.dock,html.hasgz .gzslot{min-height:205px}.gz.dock .gzb{width:112px;margin-left:-6px}.gz{--w:104px;right:2px}.gzs{font-size:15px;padding:11px 32px 11px 14px;max-width:min(236px,calc(100vw - 62px))}html.hasgz .totop,html.gzmini .totop{display:none}}
+@media (max-width:720px){.gz.dock,html.hasgz .gzslot{min-height:205px}.gz.dock .gzb{width:112px;margin-left:-6px}.gz{--w:104px;right:2px}.gzs{font-size:15px;padding:11px 64px 11px 14px;max-width:min(236px,calc(100vw - 62px))}html.hasgz .totop,html.gzmini .totop{display:none}}
 .gzpic{width:150px;aspect-ratio:396/470;overflow:hidden;position:relative;margin:0 auto}
 .gzpic img{position:absolute;left:0;top:0;height:100%;width:auto;max-width:none}
