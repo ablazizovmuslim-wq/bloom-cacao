@@ -1,0 +1,3 @@
+# 3D rasmlar qanday yasalgan
+`site/img/r/` dagi rasmlar shu Blender skriptlari bilan chizilgan (`pip install bpy scikit-image pillow numpy`).
+Skriptlardagi `/tmp/bl/` — ishchi papka. `girl.py` — Shirin (qiz), `box.py` — quti, lenta va bon-bonlar, `bon.py` — bon-bon qatlamlari, `bar.py` — plitka, `kit.py` — tajriba bokslari, `pack.py` — hammasini yengil webp qiladi.

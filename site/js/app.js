@@ -327,7 +327,7 @@
   M.renderCart = renderCart;
 
   function cartStep1() {
-    if (!S.cart.length) return '<div class="db cart-empty"><div class="ce-ico">' + document.getElementById('tpl-crown').innerHTML + '</div><p class="empty corm">' + t('empty') + '</p><p class="hint">' + t('empty_hint') + '</p><a class="cta sm" href="#menu" data-gomenu>' + t('to_menu') + '</a>' + (S.me && S.me.orders[0] ? '<button type="button" class="ghost" data-rlast style="margin-top:10px">' + t('rp_last') + '</button>' : '') + '</div>';
+    if (!S.cart.length) return '<div class="db cart-empty">' + (M.girlPic ? M.girlPic('think') : '') + '<p class="empty corm">' + t('empty') + '</p><p class="hint">' + t('empty_hint') + '</p><a class="cta sm" href="#menu" data-gomenu>' + t('to_menu') + '</a>' + (S.me && S.me.orders[0] ? '<button type="button" class="ghost" data-rlast style="margin-top:10px">' + t('rp_last') + '</button>' : '') + '</div>';
     var items = 0;
     var rows = S.cart.map(function (l, i) {
       var p = M.linePrice(l), sum = p * (l.qty || 1); items += sum;
@@ -512,7 +512,7 @@
     var o = S.lastOrder; if (!o) return '';
     var link = o.gift ? location.origin + location.pathname + '#gift-' + o.gift.code : '';
     if (o.gift && o.gift.pick) setTimeout(function () { var x = $('#cartD .sub3 b'); if (x) x.insertAdjacentHTML('afterend', '<p class="hint">' + t('gp_wait') + '</p>'); });
-    return '<div class="db" style="text-align:center;align-items:center">' + document.getElementById('tpl-crown').innerHTML.replace('width="40" height="22"', 'width="110" height="60"') +
+    return '<div class="db" style="text-align:center;align-items:center">' + (M.girlPic ? M.girlPic('cheer') : '') +
       '<h3 class="serif" style="font-size:30px;margin:6px 0">' + t('done_t', o.id) + '</h3><p>' + t('done_p') + '</p>' + track(o) + (o.pass ? '<button type="button" class="ghost" data-track="' + esc(o.pass) + '">📍 ' + t('tr_btn') + '</button><span class="code" data-copy="' + esc(location.origin + location.pathname + '#track-' + o.pass) + '" style="word-break:break-all;font-size:12px">' + t('tr_link') + ' ⧉</span>' : '') +
       (link ? '<div class="sub3" style="width:100%"><b>' + t('gift_link') + '</b><span class="code" data-copy="' + esc(link) + '" style="word-break:break-all">' + esc(link) + '</span></div>' : '') +
       (API.mode === 'demo' ? '<p class="hint">' + t('done_demo') + '</p>' : '') + '</div>' +

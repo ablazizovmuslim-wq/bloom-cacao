@@ -115,7 +115,7 @@
     M.saveCart();
     var target = M.$('#cartOpen');
     if (fromImg) FX.fly(fromImg, target, function () { M.bump(); }); else { M.bump(); var r = target.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 14); }
-    M.toast(M.t('added'));
+    M.toast(M.t('added')); if (M.emit) M.emit('cart', line.type);
     M.renderMenu && M.renderMenu(true);
   };
   M.bump = function () { var b = M.$('#badge'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); };

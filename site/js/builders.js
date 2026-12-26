@@ -96,6 +96,9 @@
     });
   }, 0);
 
+  function emit(name, data) { window.dispatchEvent(new CustomEvent('bc', { detail: { n: name, v: data } })); }
+  M.emit = emit;
+
   /* ---------------- box builder ---------------- */
   var box = M.store('mavi_box') || { size: 9, cells: [], ribbon: 'gold', pack: 'std' };
   M.renderBox = function () {
@@ -106,22 +109,17 @@
     var rib = (M.findIn(s.ribbons, box.ribbon) || s.ribbons[0]).color;
     var filled = box.cells.filter(Boolean).length, full = filled === box.size;
     var price = M.linePrice({ type: 'box', size: box.size, pack: box.pack });
-    el.innerHTML = '<div class="builder"><div class="stage2">' +
-      '<div class="giftbox' + (box.pack === 'premium' ? ' premium' : '') + (full ? ' closed' : '') + '" id="gbox" style="--rib:' + rib + '">' +
-      '<div class="cells" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' +
-      Array.apply(null, Array(box.size)).map(function (_, i) {
-        var f = box.cells[i] && M.findIn(s.flavors, box.cells[i]);
-        return '<button type="button" class="cell" data-cell="' + i + '" aria-label="' + (f ? esc(tl(f.name)) : String(i + 1)) + '">' + (f ? '<span class="bb" style="--c:' + f.color + '"><canvas class="b3i" data-b3i="bb|' + f.color + '" aria-hidden="true"></canvas></span>' : '') + '</button>';
-      }).join('') + '</div>' +
-      '<div class="lid" aria-hidden="true"><div class="rib-v"></div><div class="rib-h"></div><svg class="bow" viewBox="0 0 110 70"><path d="M55 35 C30 0 0 8 8 30 C14 46 44 42 55 35 C66 42 96 46 102 30 C110 8 80 0 55 35Z" fill="' + rib + '" stroke="rgba(0,0,0,.25)"/><circle cx="55" cy="35" r="9" fill="' + rib + '" stroke="rgba(0,0,0,.3)"/></svg><div class="brand2">' + esc(M.brand()) + '</div></div></div>' +
-      '<p class="hint" aria-live="polite">' + (full ? '✦ ' + t('box_ready') : t('box_fill', box.size - filled)) + '</p></div>' +
-      '<div class="panel"><h2 class="h2 serif">' + t('box_title') + '</h2><p class="hint">' + t('box_lead') + '</p>' +
+    if (!$('.rbox', el)) el.innerHTML = '<div class="builder"><div class="stage2"><div class="rbox" id="gbox"></div><p class="hint" id="boxHint"></p><div class="gzslot"></div></div><div class="panel" id="boxPanel"></div></div>';
+    REAL.box($('#gbox', el), box, rib, function (id) { var f = M.findIn(s.flavors, id) || {}; return { html: REAL.bb(id, f.color), name: esc(tl(f.name)) }; });
+    $('#boxHint', el).textContent = full ? '✦ ' + t('box_ready') : t('box_fill', box.size - filled);
+    $('#boxPanel', el).innerHTML =
+      '<h2 class="h2 serif">' + t('box_title') + '</h2><p class="hint">' + t('box_lead') + '</p>' +
       '<div><p class="lab">' + t('box_size') + '</p><div class="opts">' + s.boxSizes.map(function (n) { return '<button type="button" class="opt' + (n === box.size ? ' on' : '') + '" data-size="' + n + '">' + n + ' ' + t('pcs') + '</button>'; }).join('') + '</div></div>' +
-      '<div><p class="lab">' + t('box_flavors') + '</p><div class="palette">' + s.flavors.map(function (f) { return '<button type="button" class="pal" data-fl="' + f.id + '"><span class="bb" style="--c:' + f.color + '"><canvas class="b3i" data-b3i="bb|' + f.color + '" aria-hidden="true"></canvas></span>' + esc(tl(f.name)) + '</button>'; }).join('') + '</div></div>' +
+      '<div><p class="lab">' + t('box_flavors') + '</p><div class="palette">' + s.flavors.map(function (f) { return '<button type="button" class="pal" data-fl="' + f.id + '">' + REAL.bb(f.id, f.color) + esc(tl(f.name)) + '</button>'; }).join('') + '</div></div>' +
       '<div><p class="lab">' + t('box_ribbon') + '</p><div class="opts">' + s.ribbons.map(function (r) { return '<button type="button" class="swatch' + (r.id === box.ribbon ? ' on' : '') + '" data-rib="' + r.id + '" style="background:' + r.color + '" aria-label="' + r.id + '"></button>'; }).join('') + '</div></div>' +
       '<div><p class="lab">' + t('box_pack') + '</p><div class="opts">' + s.packaging.map(function (p) { return '<button type="button" class="opt' + (p.id === box.pack ? ' on' : '') + '" data-pack="' + p.id + '">' + esc(tl(p.name)) + (p.price ? ' +' + M.fmt(p.price) : '') + '</button>'; }).join('') + '</div></div>' +
       '<div class="opts"><button type="button" class="opt" data-rand>🎲 ' + t('box_random') + '</button><button type="button" class="opt" data-clear>↺ ' + t('box_clear') + '</button></div>' +
-      '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><span class="price-big">' + som(price) + '</span><button type="button" class="cta sm drip" data-addbox' + (full ? '' : ' disabled') + '>' + t('box_add') + '</button></div></div></div>';
+      '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><span class="price-big">' + som(price) + '</span><button type="button" class="cta sm drip" data-addbox' + (full ? '' : ' disabled') + '>' + t('box_add') + '</button></div>';
     if (!el._bound) { el._bound = true; bindBox(el); }
   };
   function saveBox(re) { M.store('mavi_box', box); if (re !== false) M.renderBox(); }
@@ -130,19 +128,21 @@
     el.addEventListener('click', function (e) {
       var b, s = M.set();
       if (drag && drag.moved) return;
-      if ((b = e.target.closest('[data-size]'))) { box.size = +b.dataset.size; saveBox(); }
-      else if ((b = e.target.closest('[data-fl]'))) { var i = firstEmpty(); if (i >= 0) { box.cells[i] = b.dataset.fl; saveBox(); closeIfFull(); } }
-      else if ((b = e.target.closest('[data-cell]'))) { if (box.cells[+b.dataset.cell]) { box.cells[+b.dataset.cell] = null; saveBox(); } }
-      else if ((b = e.target.closest('[data-rib]'))) { box.ribbon = b.dataset.rib; saveBox(); }
-      else if ((b = e.target.closest('[data-pack]'))) { box.pack = b.dataset.pack; saveBox(); }
-      else if (e.target.closest('[data-rand]')) { box.cells = []; for (var k = 0; k < box.size; k++) box.cells.push(s.flavors[Math.floor(Math.random() * s.flavors.length)].id); saveBox(); closeIfFull(); }
+      if ((b = e.target.closest('[data-size]'))) { box.size = +b.dataset.size; saveBox(); emit('box:size'); }
+      else if ((b = e.target.closest('[data-fl]'))) { var i = firstEmpty(); if (i >= 0) putBox(i, b.dataset.fl); }
+      else if ((b = e.target.closest('[data-cell]'))) { if (box.cells[+b.dataset.cell]) { box.cells[+b.dataset.cell] = null; saveBox(); emit('box:rm'); } }
+      else if ((b = e.target.closest('[data-rib]'))) { box.ribbon = b.dataset.rib; saveBox(); emit('box:ribbon', box.ribbon); }
+      else if ((b = e.target.closest('[data-pack]'))) { box.pack = b.dataset.pack; saveBox(); emit('box:pack', box.pack); }
+      else if (e.target.closest('[data-rand]')) { box.cells = []; for (var k = 0; k < box.size; k++) box.cells.push(s.flavors[Math.floor(Math.random() * s.flavors.length)].id); saveBox(); closeIfFull(); emit('box:full'); }
       else if (e.target.closest('[data-clear]')) { box.cells = []; saveBox(); }
       else if ((b = e.target.closest('[data-addbox]'))) {
         M.addLine({ type: 'box', size: box.size, cells: box.cells.slice(0, box.size), ribbon: box.ribbon, pack: box.pack, qty: 1 });
         var r = $('#gbox').getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 30);
-        box.cells = []; setTimeout(function () { saveBox(); }, 900);
+        emit('box:cart'); setTimeout(function () { box.cells = []; saveBox(); }, 900);
       }
     });
+    M.boxApi = { get: function () { return box; }, put: function (id) { var i = firstEmpty(); if (i >= 0) putBox(i, id); }, set: function (k, v) { box[k] = v; saveBox(); emit('box:' + k, v); }, cart: function () { var x = $('[data-addbox]', el); if (x && !x.disabled) x.click(); } };
+    function putBox(i, id) { box.cells[i] = id; saveBox(); closeIfFull(); emit(firstEmpty() < 0 ? 'box:full' : 'box:put', id); }
     function firstEmpty() { for (var i = 0; i < box.size; i++) if (!box.cells[i]) return i; return -1; }
     function closeIfFull() { if (firstEmpty() < 0) { var r = $('#gbox').getBoundingClientRect(); setTimeout(function () { FX.burst(r.left + r.width / 2, r.top + r.height / 3, 24); }, 700); } }
     // drag & drop with pointer events (works with touch)
@@ -155,7 +155,7 @@
       if (!drag) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
         drag.moved = true; var f = M.findIn(M.set().flavors, drag.fl);
-        drag.ghost = document.createElement('span'); drag.ghost.className = 'bb dragghost'; drag.ghost.style.setProperty('--c', f.color); document.body.appendChild(drag.ghost);
+        drag.ghost = document.createElement('span'); drag.ghost.className = 'dragghost'; drag.ghost.innerHTML = REAL.bb(drag.fl, f.color); document.body.appendChild(drag.ghost);
       }
       if (drag.moved) {
         drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
@@ -168,46 +168,36 @@
       if (!drag) return;
       var d = drag;
       if (d.ghost) d.ghost.remove();
-      if (d.moved && d.over) { box.cells[+d.over.dataset.cell] = d.fl; saveBox(); closeIfFull(); }
+      if (d.moved && d.over) putBox(+d.over.dataset.cell, d.fl);
       setTimeout(function () { drag = null; }, 0);
     });
   }
 
   /* ---------------- bar builder ---------------- */
   var bar = M.store('mavi_bar') || { base: 'dark', tops: [], pieces: {} };
-  M.renderBar = function () {
+  M.renderBar = function (added) {
     var s = M.set(), el = $('#barApp'), b = M.findIn(s.bars, bar.base) || s.bars[0];
     var price = M.linePrice({ type: 'bar', base: bar.base, tops: bar.tops });
-    var pieces = bar.tops.map(function (tid) {
-      var tp = M.findIn(s.toppings, tid); if (!tp) return '';
-      return (bar.pieces[tid] || []).map(function (p, i) { return topPiece(tp, p, i); }).join('');
-    }).join('');
-    el.innerHTML = '<div class="builder"><div class="stage2"><div class="mold" id="mold"><div class="stream" id="stream" style="--bc:' + b.color + '"></div>' +
-      '<div class="barfill poured" id="barfill" style="--bc:' + b.color + '"></div>' + pieces + '</div>' +
-      '<p class="hint">' + bar.tops.map(function (x) { return tl((M.findIn(s.toppings, x) || {}).name); }).join(' · ') + '</p></div>' +
-      '<div class="panel"><h2 class="h2 serif gold">' + t('bar_title') + '</h2><p class="hint">' + t('bar_lead', s.maxToppings) + '</p>' +
+    if (!$('.rbar', el)) el.innerHTML = '<div class="builder"><div class="stage2"><div class="rbar" id="mold"></div><p class="hint" id="barHint"></p><div class="gzslot"></div></div><div class="panel" id="barPanel"></div></div>';
+    REAL.bar($('#mold', el), b.color, bar.tops, added); $('#barHint', el).textContent = bar.tops.map(function (x) { return tl((M.findIn(s.toppings, x) || {}).name); }).join(' · ');
+    $('#barPanel', el).innerHTML =
+      '<h2 class="h2 serif gold">' + t('bar_title') + '</h2><p class="hint">' + t('bar_lead', s.maxToppings) + '</p>' +
       '<div><p class="lab">' + t('bar_base') + '</p><div class="opts">' + s.bars.map(function (x) { return '<button type="button" class="opt' + (x.id === bar.base ? ' on' : '') + '" data-base="' + x.id + '"><span class="swatch" style="display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px;background:' + x.color + '"></span>' + esc(tl(x.name)) + ' · ' + M.fmt(x.price) + '</button>'; }).join('') + '</div></div>' +
       '<div><p class="lab">' + t('bar_tops') + ' (' + bar.tops.length + '/' + s.maxToppings + ')</p><div class="opts">' + s.toppings.map(function (x) { return '<button type="button" class="opt' + (bar.tops.indexOf(x.id) >= 0 ? ' on' : '') + '" data-top="' + x.id + '"><span class="swatch" style="display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;background:' + x.color + '"></span>' + esc(tl(x.name)) + ' +' + M.fmt(x.price) + '</button>'; }).join('') + '</div></div>' +
       '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><span class="price-big">' + som(price) + '</span><button type="button" class="cta sm drip" data-addbar' + (bar.tops.length ? '' : ' disabled') + '>' + t('bar_add') + '</button></div>' +
-      (bar.tops.length ? '' : '<p class="hint">' + t('bar_need') + '</p>') + '</div></div>';
+      (bar.tops.length ? '' : '<p class="hint">' + t('bar_need') + '</p>');
     if (!el._bound) { el._bound = true; bindBar(el); }
   };
-  function topPiece(tp, p, i) {
-    var shapes = { pista: '<ellipse rx="9" ry="6" fill="#8fae3e"/><ellipse rx="5" ry="3" fill="#b9cf6a"/>', bodom: '<ellipse rx="6" ry="10" fill="#c98b4c" stroke="#8a5328"/>', malina: '<circle r="7" fill="#c2185b"/><circle cx="-2" cy="-2" r="2" fill="#e57399"/>',
-      mayiz: '<ellipse rx="6" ry="4" fill="#5a2a3a"/>', atirgul: '<path d="M0 8 C-8 2 -7 -6 -2 -7 C0 -8 0 -5 0 -4 C0 -5 0 -8 2 -7 C7 -6 8 2 0 8Z" fill="#e58aa6"/>', oltin: '<path d="M-7 -5 L6 -7 L8 4 L-4 7Z" fill="#e6c277" opacity=".9"/>' };
-    return '<svg class="topp" viewBox="-12 -12 24 24" style="left:' + p[0] + '%;top:' + p[1] + '%;width:26px;height:26px;margin:-13px;transform:rotate(' + p[2] + 'deg);animation-delay:' + (i * .07) + 's" aria-hidden="true">' + (shapes[tp.id] || '<circle r="6" fill="' + tp.color + '"/>') + '</svg>';
-  }
   function bindBar(el) {
     el.addEventListener('click', function (e) {
       var b, s = M.set();
       if ((b = e.target.closest('[data-base]'))) {
-        bar.base = b.dataset.base; M.store('mavi_bar', bar); M.renderBar();
-        var f = $('#barfill'), st = $('#stream'); f.classList.remove('poured'); void f.offsetWidth; st.classList.add('on'); setTimeout(function () { f.classList.add('poured'); }, 80);
+        bar.base = b.dataset.base; M.store('mavi_bar', bar); M.renderBar(); emit('bar:base', bar.base);
       } else if ((b = e.target.closest('[data-top]'))) {
         var id = b.dataset.top, i = bar.tops.indexOf(id);
-        if (i >= 0) { bar.tops.splice(i, 1); delete bar.pieces[id]; }
-        else { if (bar.tops.length >= s.maxToppings) { M.toast(t('bar_lead', s.maxToppings), true); return; } bar.tops.push(id); bar.pieces[id] = Array.apply(null, Array(7)).map(function () { return [8 + Math.random() * 84, 10 + Math.random() * 80, Math.random() * 360 | 0]; }); }
-        M.store('mavi_bar', bar); M.renderBar();
+        if (i >= 0) { bar.tops.splice(i, 1); }
+        else { if (bar.tops.length >= s.maxToppings) { M.toast(t('bar_lead', s.maxToppings), true); return; } bar.tops.push(id); }
+        M.store('mavi_bar', bar); M.renderBar(i < 0); emit(i < 0 ? 'bar:top' : 'bar:rm', id);
       } else if (e.target.closest('[data-addbar]')) {
         M.addLine({ type: 'bar', base: bar.base, tops: bar.tops.slice(), qty: 1 });
       }
@@ -381,38 +371,40 @@
 
   /* ---------------- experience kits (bon-bon kit, movie-night kit) ---------------- */
   var kitSel = M.store('bc_kits') || {}, kitDear = M.store('bc_kitdear') || {};
-  M.renderKits = function () {
+  M.renderKits = function (ck, ci) {
     var s = M.set(), el = $('#kitsApp'); if (!el) return;
-    var cupSvg = function (color, i) {
-      return '<svg viewBox="0 0 60 60" width="54" height="54" aria-hidden="true"><ellipse cx="30" cy="48" rx="22" ry="6" fill="rgba(0,0,0,.12)"/><path d="M8 22 L13 46 C14 50 46 50 47 46 L52 22Z" fill="rgba(255,255,255,.7)" stroke="#d9cbb3"/>' +
-        '<ellipse class="cupfill" cx="30" cy="26" rx="20" ry="7" fill="' + color + '" style="animation-delay:' + i * .05 + 's"/><ellipse cx="30" cy="22" rx="22" ry="7" fill="none" stroke="#d9cbb3" stroke-width="1.5"/></svg>';
-    };
+    var keep = {}; $$('[data-rkit]', el).forEach(function (x) { keep[x.dataset.rkit] = x; });
     el.innerHTML = '<div style="text-align:center"><h2 class="h2 serif rv">' + t('kits_title') + '</h2><p class="lead2 corm rv">' + t('kits_lead') + '</p></div><div class="kits">' +
       s.kits.map(function (k) {
         var sel = kitSel[k.id] = (kitSel[k.id] || []).slice(0, k.cups);
         while (sel.length < k.cups) sel.push(s.cupItems[sel.length % s.cupItems.length].id);
         var price = M.linePrice({ type: 'kit', kit: k.id, cups: sel });
         var dear = kitDear[k.id] !== false;
-        return '<article class="kit rv"><div class="kph"><img src="' + esc(k.img) + '" alt="' + esc(tl(k.name)) + '" loading="lazy"><span class="kshine"></span></div>' +
+        return '<article class="kit rv">' + (REAL.hasKit(k.id) ? '<div class="rkit" data-rkit="' + k.id + '" role="img" aria-label="' + esc(tl(k.name)) + '"></div>' : '<div class="kph"><img src="' + esc(k.img) + '" alt="' + esc(tl(k.name)) + '" loading="lazy"><span class="kshine"></span></div>') +
           '<div class="kin"><h3 class="serif">' + esc(tl(k.name)) + '</h3><p class="hint">' + esc(tl(k.items)) + '</p>' + (M.hasRecipe(k.id) ? '<button type="button" class="ghost rcb" data-rcp-open="' + k.id + '">' + t('rc_btn') + '</button>' : '') +
           sel.map(function (cid, i) {
             var it = M.findIn(s.cupItems, cid) || s.cupItems[0];
-            return '<div class="cuprow"><div class="cupic"><span class="cupwrap">' + cupSvg(it.color, i) + '<canvas class="b3i" data-b3i="cup|' + esc(it.id) + '|' + esc(it.color) + '" aria-hidden="true"></canvas></span>' + '<small>' + t('cup_n', i + 1) + '</small></div><div class="opts">' +
+            return '<div class="cuprow"><div class="cupic"><span class="rcup" data-ci="' + esc(it.id) + '" data-cc="' + esc(it.color) + '" aria-hidden="true"></span>' + '<small>' + t('cup_n', i + 1) + '</small></div><div class="opts">' +
               s.cupItems.map(function (x) { return '<button type="button" class="opt sm' + (x.id === cid ? ' on' : '') + '" data-kit="' + k.id + '" data-cup="' + i + '" data-item="' + x.id + '"><i class="dot" style="background:' + x.color + '"></i>' + esc(tl(x.name)) + (x.price ? ' +' + M.fmt(x.price / 1000) + 'k' : '') + '</button>'; }).join('') + '</div></div>';
           }).join('') +
           '<button type="button" class="opt sm kdeart' + (dear ? ' on' : '') + '" data-dear="' + k.id + '" aria-pressed="' + dear + '">' + (dear ? '✓ ' : '+ ') + '💝 ' + t('kit_dear') + ' <small>(' + t('kit_dear_free') + ')</small></button>' +
           '<div class="kfoot"><span class="price-big">' + som(price) + '</span><button type="button" class="cta sm drip" data-addkit="' + k.id + '">' + t('add') + '</button></div></div></article>';
       }).join('') + '</div>';
+    REAL.cups($$('.rcup', el));
+    $$('[data-rkit]', el).forEach(function (x) {
+      var id = x.dataset.rkit; if (keep[id] && keep[id]._b && keep[id]._b.length === kitSel[id].length) { x.replaceWith(keep[id]); x = keep[id]; }
+      REAL.kit(x, id, kitSel[id].map(function (c) { return M.findIn(s.cupItems, c) || s.cupItems[0]; }), ck === id ? ci : null);
+    });
     FX.observe(el);
     if (!el._bound) {
       el._bound = true;
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-item]');
-        if (b) { kitSel[b.dataset.kit][+b.dataset.cup] = b.dataset.item; M.store('bc_kits', kitSel); var y = scrollY; M.renderKits(); $$('.kit', el).forEach(function (k) { k.classList.add('in'); }); scrollTo(0, y); return; }
+        if (b) { kitSel[b.dataset.kit][+b.dataset.cup] = b.dataset.item; M.store('bc_kits', kitSel); var y = scrollY; M.renderKits(b.dataset.kit, +b.dataset.cup); emit('kit:cup', b.dataset.item); $$('.kit', el).forEach(function (k) { k.classList.add('in'); }); scrollTo(0, y); return; }
         var dr = e.target.closest('[data-dear]');
         if (dr) { kitDear[dr.dataset.dear] = kitDear[dr.dataset.dear] === false; M.store('bc_kitdear', kitDear); var y2 = scrollY; M.renderKits(); $$('.kit', el).forEach(function (k) { k.classList.add('in'); }); scrollTo(0, y2); return; }
         var a = e.target.closest('[data-addkit]');
-        if (a) { var card = a.closest('.kit'), ln = { type: 'kit', kit: a.dataset.addkit, cups: kitSel[a.dataset.addkit].slice(), qty: 1 }; if (kitDear[a.dataset.addkit] !== false) ln.dear = true; M.addLine(ln, card.querySelector('img')); }
+        if (a) { var card = a.closest('.kit'), ln = { type: 'kit', kit: a.dataset.addkit, cups: kitSel[a.dataset.addkit].slice(), qty: 1 }; if (kitDear[a.dataset.addkit] !== false) ln.dear = true; M.addLine(ln); }
       });
     }
   };
@@ -428,24 +420,26 @@
         return '<button type="button" class="opt' + (x.id === bbSel[key] ? ' on' : '') + '" data-bb="' + key + '" data-v="' + x.id + '"><i class="dot" style="background:' + x.color + '"></i>' + esc(tl(x.name)) + '</button>'; }).join('') + '</div></div>';
     };
     var shapeBtns = '<div><p class="lab">' + t('bb_shape') + '</p><div class="shapes">' + (b.shapes || []).map(function (x) {
-      return '<button type="button" class="shp' + (x.id === bbSel.shape ? ' on' : '') + '" data-bb="shape" data-v="' + x.id + '">' + '<span class="shpic">' + M.bonbonSvg({ shape: x.id, color: bbSel.color, finish: 'gloss', shell: bbSel.shell, dust: 'none' }, 46, 'whole') + '<canvas class="b3i" data-b3i="shape|' + esc(x.id) + '|' + esc(bbSel.color) + '|' + esc(bbSel.shell) + '" aria-hidden="true"></canvas></span><span>' + esc(tl(x.name)) + '</span></button>'; }).join('') + '</div></div>';
+      return '<button type="button" class="shp' + (x.id === bbSel.shape ? ' on' : '') + '" data-bb="shape" data-v="' + x.id + '">' + '<span class="shpic"><canvas class="rth" data-sh="' + esc(x.id) + '" aria-hidden="true"></canvas></span><span>' + esc(tl(x.name)) + '</span></button>'; }).join('') + '</div></div>';
     var colorBtns = '<div><p class="lab">' + t('bb_color') + '</p><div class="opts">' + (b.colors || []).map(function (x) {
       var c = x.color || (M.findIn(b.shells, bbSel.shell) || {}).color;
       return '<button type="button" class="swatch' + (x.id === bbSel.color ? ' on' : '') + '" data-bb="color" data-v="' + x.id + '" style="background:radial-gradient(circle at 35% 30%,#fff 0 8%,' + c + ' 35%)" title="' + esc(tl(x.name)) + '" aria-label="' + esc(tl(x.name)) + '"></button>'; }).join('') + '</div></div>';
-    el.innerHTML = '<div class="builder"><div class="stage2"><div class="bbstage' + (changed ? ' pour-' + changed : '') + '" data-b3d="bonbon" data-changed="' + esc(changed || '') + '" data-cfg="' + esc(JSON.stringify({ shape: bbSel.shape, color: bbSel.color, finish: bbSel.finish, shell: bbSel.shell, l1: bbSel.l1, l2: bbSel.l2, dust: bbSel.dust })) + '"><div class="bbback">' + M.bonbonSvg(bbSel, 150, 'whole') + M.bonbonSvg(bbSel, 150, 'whole') + '</div><div class="bbcut">' + M.bonbonSvg(bbSel, 320, 'cut', true) + '</div></div>' +
-      '<p class="hint">' + esc(M.lineSub(Object.assign({ type: 'bonbon' }, bbSel))) + '</p></div>' +
-      '<div class="panel"><h2 class="h2 serif gold">' + t('bb_title') + '</h2><p class="hint">' + t('bb_lead') + '</p>' +
+    if (!$('.rbon', el)) el.innerHTML = '<div class="builder"><div class="stage2"><div class="rbon" id="bonSt"></div><p class="hint" id="bonHint"></p><div class="gzslot"></div></div><div class="panel" id="bonPanel"></div></div>';
+    REAL.bonbon($('#bonSt', el), bbSel, b, changed); $('#bonHint', el).textContent = M.lineSub(Object.assign({ type: 'bonbon' }, bbSel));
+    $('#bonPanel', el).innerHTML =
+      '<h2 class="h2 serif gold">' + t('bb_title') + '</h2><p class="hint">' + t('bb_lead') + '</p>' +
       shapeBtns + colorBtns + grp('finish', b.finishes || [], 'bb_finish') + grp('shell', b.shells, 'bb_shell') + grp('l1', b.l1, 'bb_l1') + grp('l2', b.l2, 'bb_l2') + grp('dust', b.dust, 'bb_dust') +
       '<div><p class="lab">' + t('bb_qty') + '</p><div class="qty"><button type="button" data-bq="-1">−</button><b style="min-width:40px;text-align:center">' + bbSel.qty + '</b><button type="button" data-bq="1">+</button><span class="hint">× ' + som(b.price) + '</span></div></div>' +
-      '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><span class="price-big">' + som(b.price * bbSel.qty) + '</span><button type="button" class="cta sm drip" data-addbb>' + t('add') + '</button></div></div></div>';
+      '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><span class="price-big">' + som(b.price * bbSel.qty) + '</span><button type="button" class="cta sm drip" data-addbb>' + t('add') + '</button></div>';
+    REAL.thumbs($$('.rth', el), (M.findIn(b.colors || [], bbSel.color) || {}).color || (M.findIn(b.shells, bbSel.shell) || {}).color || '#3b2216');
     if (!el._bound) {
       el._bound = true;
       el.addEventListener('click', function (e) {
         var x = e.target.closest('[data-bb]');
-        if (x) { bbSel[x.dataset.bb] = x.dataset.v; M.store('bc_bb', bbSel); M.renderBonbon(x.dataset.bb); return; }
+        if (x) { bbSel[x.dataset.bb] = x.dataset.v; M.store('bc_bb', bbSel); M.renderBonbon(x.dataset.bb); emit('bon:' + x.dataset.bb, x.dataset.v); return; }
         var q = e.target.closest('[data-bq]');
         if (q) { bbSel.qty = Math.max(1, Math.min(50, bbSel.qty + +q.dataset.bq)); M.store('bc_bb', bbSel); M.renderBonbon(); return; }
-        if (e.target.closest('[data-addbb]')) { M.addLine({ type: 'bonbon', shape: bbSel.shape, color: bbSel.color, finish: bbSel.finish, shell: bbSel.shell, l1: bbSel.l1, l2: bbSel.l2, dust: bbSel.dust, qty: bbSel.qty }); var r = $('.bbcut', el).getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 24); }
+        if (e.target.closest('[data-addbb]')) { M.addLine({ type: 'bonbon', shape: bbSel.shape, color: bbSel.color, finish: bbSel.finish, shell: bbSel.shell, l1: bbSel.l1, l2: bbSel.l2, dust: bbSel.dust, qty: bbSel.qty }); var r = $('#bonSt', el).getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 24); }
       });
     }
   };
