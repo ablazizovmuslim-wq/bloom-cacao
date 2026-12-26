@@ -211,7 +211,8 @@
       '<div><p class="lab">' + t('lang') + '</p><div class="opts">' + ['uz', 'ru', 'en'].map(function (l) { return opt('lg', l, I18N.lang, { uz: 'Oʻzbekcha', ru: 'Русский', en: 'English' }[l]); }).join('') + '</div></div>' +
       '<div><p class="lab">' + t('set_anim') + '</p><div class="opts">' + ['auto', 'full', 'lite', 'off'].map(function (a) { return opt('an', a, anim, t('anim_' + a)); }).join('') + '</div><p class="hint">' + t('anim_hint') + '</p></div>' +
       '<div><p class="lab">' + t('set_season') + '</p><div class="opts">' + opt('se', '1', seas ? '1' : '0', t('on')) + opt('se', '0', seas ? '1' : '0', t('off')) + '</div></div>' +
-      '<a class="ghost" href="admin.html" style="display:grid;place-items:center;text-decoration:none">⚙ ' + t('set_admin') + '</a>' +
+      // only for the shop's own people: customers must not see the way to the admin panel
+      (API.mode === 'demo' || API.adminLoggedIn() || (S.me && S.me.staff) ? '<a class="ghost" href="admin.html" style="display:grid;place-items:center;text-decoration:none">⚙ ' + t('set_admin') + '</a>' : '') +
       (API.mode === 'demo' ? '<button type="button" class="ghost" data-reset style="font-size:13px">' + t('set_reset') + '</button>' : '') + '</div>');
     b.onclick = function (e) {
       var x;

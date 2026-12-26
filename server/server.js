@@ -693,6 +693,8 @@ const server = http.createServer(async (req, res) => {
       let data;
       try { data = L.handle(db, route, body, ctx); }
       catch (e) { return send(res, e.code === 'forbidden' ? 403 : 400, { error: e.code || 'error', extra: e.extra }); }
+      // the site shows the admin link only to people whose Telegram is in ADMIN_CHAT_IDS (the panel itself still asks for the password)
+      if (route === 'me' && ctx.user && ctx.user.tgId && ADMIN_CHATS.indexOf(String(ctx.user.tgId)) >= 0) data = Object.assign({}, data, { staff: true });
       if (!/^(catalog|quote|me|chatGet|wishView|giftView|trackView|passport|admin\.data|admin\.stock)$/.test(route) || ctx.events.length) save();
       onEvents(ctx.events);
       return send(res, 200, { data });
