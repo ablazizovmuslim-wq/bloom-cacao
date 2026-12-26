@@ -11,7 +11,7 @@
   function touch() {
     if (!open()) return; if (live()) return done(); ac.resume().then(done).catch(function () {});
   }
-  function done() { if (!live()) return; ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (e) { removeEventListener(e, touch, true); }); setTimeout(function () { var p = pend; pend = null; if (p && Date.now() - p.t < 20000) V.say(p.parts, p.start, p.end); }, 140); }
+  function done() { if (!live()) return; ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (e) { removeEventListener(e, touch, true); }); setTimeout(function () { var p = pend; pend = null; if (p && Date.now() - p.t < 20000) V.say(p.parts, p.start, p.end); else if (V.welcome && !cur) V.say(V.welcome()); }, 140); }
   ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
   function load(l, k) { var u = (window.BC_VOICE_DIR || 'voice/') + l + '/' + k + '.mp3'; return bufs[u] || (bufs[u] = fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, bad) { ac.decodeAudioData(b, ok, bad); }); }).catch(function (e) { delete bufs[u]; throw e; })); }
   // how long she will speak, in seconds (0 = no recording)
@@ -24,7 +24,7 @@
     Promise.all(parts.map(function (p) { return load(l, id(p)); })).then(function (bs) {
       if (my !== gen || !live()) return; var g = ac.createGain(), t = ac.currentTime + .03, src = []; g.gain.value = 1; g.connect(ac.destination);
       bs.forEach(function (b, i) { var s = ac.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); t += b.duration + .1; src.push(s); if (i === bs.length - 1) s.onended = function () { if (cur && cur.g === g) { cur = null; if (end) end(); } }; });
-      cur = { g: g, src: src, end: end }; if (start) start();
+      cur = { g: g, src: src, end: end }; V.welcome = null; if (start) start();
     }).catch(function () {});
   };
   function english(tx, my, start, end) {

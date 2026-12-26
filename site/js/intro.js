@@ -18,9 +18,9 @@
     b: [['Qatlam-qatlam', 'mehr'], ['Слой за слоем', 'нежность'], ['Layer by layer', 'with love']],
     c: [['Hammasi', 'siz uchun'], ['И всё это', 'для вас'], ['And all of it', 'for you']],
     d: [[brand, 'Xush kelibsiz!'], [brand, 'Добро пожаловать!'], [brand, 'Welcome!']], e: [[brand, 'Yana xush kelibsiz!'], [brand, 'С возвращением!'], [brand, 'Welcome back!']],
-    l: [['Malina', 'Pista', 'Shokolad'], ['Малина', 'Фисташка', 'Шоколад'], ['Raspberry', 'Pistachio', 'Chocolate']], skip: ['Oʻtkazish', 'Пропустить', 'Skip'], snd: ['Ovoz', 'Звук', 'Sound']
+    l: [['Malina', 'Pista', 'Shokolad'], ['Малина', 'Фисташка', 'Шоколад'], ['Raspberry', 'Pistachio', 'Chocolate']], skip: ['Oʻtkazish', 'Пропустить', 'Skip'], snd: ['Ovoz bilan koʻrish', 'Смотреть со звуком', 'Watch with sound']
   };
-  I.on = true; H.classList.add('introing');
+  I.on = I.ran = true; H.classList.add('introing');
   var $ = function (s) { return ld.querySelector(s); }, end = false;
   function finish() { if (end) return; end = true; I.on = false; H.classList.remove('introing'); H.classList.add('introd'); ld.remove(); out(); setTimeout(function () { snd.close(); }, 1500); }
 
@@ -39,7 +39,7 @@
     // Shirin's words for the clip: fetched with the pictures, decoded when the sound is switched on
     me.words = function (l, ks) { if (off || get('localStorage', 'bc_voice') === 'off' || l === 'en') return; ks.forEach(function (k) { raw[k] = fetch('voice/s2/' + l + '/' + k + '.mp3').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }); }); };
     function ready() { var all = Promise.all(Object.keys(raw).map(function (k) { return raw[k].then(function (b) { return b && new Promise(function (ok) { ac.decodeAudioData(b.slice(0), function (x) { vo[k] = x; ok(); }, ok); }); }); })); return Promise.race([all, new Promise(function (ok) { setTimeout(ok, 500); })]); }
-    function go() { if (me.live || !I.time || end) return; me.live = true; ready().then(function () { if (!end) plan(); }); }
+    function go() { if (me.live || !I.time || end) return; me.live = true; ready().then(function () { if (end) return; if (me.again) me.again(); if (I.time() < 5.5) I.heard = true; plan(); }); }
     me.start = function () { if (off || !AC || me.live) return; try { if (!ac) { ac = new AC(); bus = ac.createGain(); bus.gain.value = .8; pan = ac.createStereoPanner ? ac.createStereoPanner() : null; if (pan) { var l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = .28; lg.gain.value = .55; l.connect(lg); lg.connect(pan.pan); l.start(); bus.connect(pan); pan.connect(ac.destination); } else bus.connect(ac.destination); } } catch (e) { return; } if (ac.state === 'running') go(); else ac.resume().then(go).catch(function () {}); };
     me.usable = !off && !!AC; me.close = function () { if (ac) ac.close().catch(function () {}); }; return me;
   })();
@@ -159,12 +159,13 @@
     I.seek = function (t) { anims.forEach(function (x) { x.pause(); x.currentTime = t * SP * 1000; }); };     // used by the tests
     function show() { H.classList.remove('introing'); }
     function skip() { if (end || I.time() >= OUT) return; from = OUT; show(); requestAnimationFrame(function () { anims.forEach(function (x) { x.currentTime = OUT * SP * 1000; }); }); }
-    ui.querySelector('.iskip').addEventListener('click', function (e) { e.stopPropagation(); skip(); }); ld.addEventListener('pointerup', function (e) { if (!e.target.closest('.iskip')) snd.start(); }); ld.addEventListener('click', function (e) { if (!e.target.closest('.iskip')) snd.start(); });
+    ui.querySelector('.iskip').addEventListener('click', function (e) { e.stopPropagation(); skip(); }); // the sound button plays the clip again from its start, a tap elsewhere joins the sound in where the clip is
+    ['pointerup', 'click'].forEach(function (n) { ld.addEventListener(n, function (e) { if (e.target.closest('.iskip')) return; if (!snd.live) snd.again = e.target.closest('.isnd') ? restart : null; snd.start(); }); });
     ld.addEventListener('wheel', skip, { passive: true }); ld.addEventListener('touchmove', skip, { passive: true }); addEventListener('keydown', function (e) { if (!end && /^(Escape|Enter| |ArrowDown|PageDown)$/.test(e.key)) skip(); });
     if (W.INTRO_HOLD) { I.seek(from); return; }
-    var go = function () { var t0 = D.timeline.currentTime; anims.forEach(function (x) { x.currentTime = from * SP * 1000; x.play(); }); if (t0 != null) anims.forEach(function (x) { try { x.startTime = t0 - from * SP * 1000; } catch (e) {} }); snd.start(); };
+    var B0 = from, late2 = 0, restart = function () { from = B0; H.classList.add('introing'); ui.classList.remove('off'); go(); }, go = function () { clearTimeout(late2); late2 = setTimeout(finish, (TT - from) * SP * 1000 + 4000); var t0 = D.timeline.currentTime; anims.forEach(function (x) { x.currentTime = from * SP * 1000; x.play(); }); if (t0 != null) anims.forEach(function (x) { try { x.startTime = t0 - from * SP * 1000; } catch (e) {} }); snd.start(); };
     requestAnimationFrame(function () { requestAnimationFrame(go); });      // one frame to upload the pictures, then everything starts together
     cut.finished.then(finish).catch(function () {}); var iv = setInterval(function () { if (end) { clearInterval(iv); return; } var t = I.time(); if (t > 6.35) show(); if (t > OUT) ui.classList.add('off'); }, 60);
-    setTimeout(finish, (TT - from) * SP * 1000 + 4000);
+    late2 = setTimeout(finish, (TT - from) * SP * 1000 + 6000);
   }
 })();

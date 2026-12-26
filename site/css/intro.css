@@ -60,3 +60,7 @@ html.introing body{overflow:hidden}
 @media (max-width:480px){.ilb{font-size:12px;gap:5px}.ilb i{width:11px}}
 .wide .ilb{font-size:clamp(14px,2.2vh,20px)}.wide .ilb i{width:34px}
 @media (max-height:700px){#loader:not(.wide) .iwb{top:6%}}
+.iui .isnd{background:linear-gradient(180deg,#f3d98f,#d2a24c);color:#3a1d0c;border-color:#f6e3a8;font-weight:500;animation:isnd 1.5s ease-in-out infinite}
+.iui .isnd:hover{background:linear-gradient(180deg,#ffe9ae,#dcae58)}
+@keyframes isnd{50%{transform:scale(1.045)}}
+@media (max-width:380px){.iui{gap:7px}.iui button{padding:0 12px;font-size:13px}}

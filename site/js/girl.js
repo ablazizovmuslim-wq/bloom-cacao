@@ -5,6 +5,7 @@
   var M = window.MAVI, $ = M.$, S = M.state, esc = M.esc, lang = function () { return { uz: 0, ru: 1, en: 2 }[I18N.lang] || 0; };
   var X = {
     hi: ['Assalomu alaykum! Men Shirin, shokoladchi qizman. Birga boks yigʻamizmi?', 'Здравствуйте! Я Ширин, шоколатье. Соберём бокс вместе?', 'Hello! I am Shirin, the chocolatier. Shall we build a box together?'],
+    wel: ['Xush kelibsiz!', 'Добро пожаловать!', 'Welcome!'],
     back: ['Yana keldingiz, xursandman! Bugun nima qilamiz?', 'Вы снова здесь, как приятно! Что сделаем сегодня?', 'You are back, how nice! What shall we make today?'],
     b_box: ['Ha, yigʻamiz', 'Да, соберём', 'Yes, let’s'], b_gift: ['Sovgʻa tanlab bering', 'Подберите подарок', 'Pick a gift for me'], b_look: ['Oʻzim koʻraman', 'Сам посмотрю', 'Just looking'],
     menu: ['Qaysi taʼm yoqadi? Aytsangiz, bittasini tavsiya qilaman.', 'Какой вкус любите? Скажите, и я посоветую.', 'Which taste do you like? Tell me and I will suggest one.'], t_sweet: ['Shirin', 'Сладкий', 'Sweet'], t_bitter: ['Achchiq', 'Горький', 'Bitter'], t_sour: ['Mevali', 'С кислинкой', 'Fruity'],
@@ -125,9 +126,11 @@
   function start() {
     if (!S.cat || (window.INTRO && INTRO.on)) { setTimeout(start, 400); return; }
     if (M.store('bc_gzoff')) { mini(); return; }
+    // the welcome clip was watched without sound: she says the welcome herself at the first touch
+    var quiet = !!(window.INTRO && INTRO.ran && !INTRO.heard); if (quiet) V.welcome = function () { return [T('wel')]; };
     build(); setPose('idle'); on = true; setTimeout(function () { el.classList.remove('out'); }, 60);
     setTimeout(function () { ['wave', 'point', 'think', 'cheer'].forEach(strip); }, 2500);
-    setTimeout(function () { if (seen.hi || docked) return; seen.hi = 1; keep(); var again = M.store('bc_gzmet'); M.store('bc_gzmet', 1); say(T(again ? 'back' : 'hi'), { pose: 'wave', btns: [[T('b_box'), function () { to('boks'); }], [T('b_gift'), function () { shut(); M.openChat('sell'); }], [T('b_look'), shut]] }); }, 1200);
+    setTimeout(function () { if (seen.hi || docked) return; seen.hi = 1; keep(); var again = M.store('bc_gzmet'); M.store('bc_gzmet', 1); say([quiet ? T('wel') : '', T(again ? 'back' : 'hi')], { pose: 'wave', btns: [[T('b_box'), function () { to('boks'); }], [T('b_gift'), function () { shut(); M.openChat('sell'); }], [T('b_look'), shut]] }); }, 1200);
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) cur = e.target.id; else if (cur === e.target.id) cur = null; }); clearTimeout(wait); wait = setTimeout(visit, 900); }, { rootMargin: '-45% 0px -45% 0px' });
     Object.keys(SEC).concat('clip', 'top', 'ai', 'story', 'club', 'sovga', 'korporativ', 'faq').forEach(function (id) { var s = document.getElementById(id); if (s) io.observe(s); });
     setInterval(function () { if (!docked && busy() && bub.classList.contains('on')) shut(); }, 700);
