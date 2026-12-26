@@ -13,7 +13,7 @@
   }
   function done() { if (!live()) return; ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (e) { removeEventListener(e, touch, true); }); setTimeout(function () { var p = pend; pend = null; if (p && Date.now() - p.t < 20000) V.say(p.parts, p.start, p.end); }, 140); }
   ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
-  function load(l, k) { var u = 'voice/' + l + '/' + k + '.mp3'; return bufs[u] || (bufs[u] = fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, bad) { ac.decodeAudioData(b, ok, bad); }); }).catch(function (e) { delete bufs[u]; throw e; })); }
+  function load(l, k) { var u = (window.BC_VOICE_DIR || 'voice/') + l + '/' + k + '.mp3'; return bufs[u] || (bufs[u] = fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, bad) { ac.decodeAudioData(b, ok, bad); }); }).catch(function (e) { delete bufs[u]; throw e; })); }
   // how long she will speak, in seconds (0 = no recording)
   V.len = function (parts) { var l = list[I18N.lang], s = 0; if (!V.on || !l) return 0; for (var i = 0; i < parts.length; i++) { var d = l[id(parts[i])]; if (!d) return 0; s += d + .1; } return s; };
   V.say = function (parts, start, end) {
