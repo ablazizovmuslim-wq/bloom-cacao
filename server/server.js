@@ -17,6 +17,8 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 // several admins: ADMIN_PASSWORD (opa), ADMIN_PASSWORD_2 (uka) ...
 const ADMIN_PASSWORDS = [ADMIN_PASSWORD, process.env.ADMIN_PASSWORD_2, process.env.ADMIN_PASSWORD_3].filter((p) => p && p.length >= 4);
 const ADMIN_CHATS = (process.env.ADMIN_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+// who sees the "Admin panel" button on the site: only the owners' own Telegram accounts (OWNER_IDS); without it, everybody in ADMIN_CHAT_IDS
+const OWNERS = (process.env.OWNER_IDS || process.env.ADMIN_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 const BOT_ID = BOT.split(':')[0] || '';
 // Google sign-in (optional): set both in Railway to show the Google button
@@ -693,8 +695,8 @@ const server = http.createServer(async (req, res) => {
       let data;
       try { data = L.handle(db, route, body, ctx); }
       catch (e) { return send(res, e.code === 'forbidden' ? 403 : 400, { error: e.code || 'error', extra: e.extra }); }
-      // the site shows the admin link only to people whose Telegram is in ADMIN_CHAT_IDS (the panel itself still asks for the password)
-      if (route === 'me' && ctx.user && ctx.user.tgId && ADMIN_CHATS.indexOf(String(ctx.user.tgId)) >= 0) data = Object.assign({}, data, { staff: true });
+      // the site shows the admin link only to the owners' Telegram accounts, OWNER_IDS (the panel itself still asks for the password)
+      if (route === 'me' && ctx.user && ctx.user.tgId && OWNERS.indexOf(String(ctx.user.tgId)) >= 0) data = Object.assign({}, data, { staff: true });
       if (!/^(catalog|quote|me|chatGet|wishView|giftView|trackView|passport|admin\.data|admin\.stock)$/.test(route) || ctx.events.length) save();
       onEvents(ctx.events);
       return send(res, 200, { data });
@@ -712,7 +714,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, async () => {
-  console.log('Bloom & Cacao on :' + PORT + ' data=' + DATA);
+  console.log('Bloom & Cacao on :' + PORT + ' data=' + DATA + ' owners=' + OWNERS.length + (process.env.OWNER_IDS ? ' (OWNER_IDS)' : ' (ADMIN_CHAT_IDS)'));
   if (BOT && PUBLIC_URL) {
     const ok = await tg('setWebhook', { url: PUBLIC_URL + '/tg/hook', secret_token: SECRET.slice(0, 32), allowed_updates: ['message', 'callback_query'] });
     console.log('webhook', ok ? 'set' : 'not set');

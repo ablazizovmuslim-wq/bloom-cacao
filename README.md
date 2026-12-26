@@ -22,6 +22,7 @@ Sayt serversiz ham ochiladi — u holda **namuna rejimi** ishlaydi (maʼlumotlar
    | `BOT_TOKEN` | @BotFather bergan token (MAVİ uchun alohida bot) |
    | `BOT_USERNAME` | botning @nomi (belgisiz) |
    | `ADMIN_CHAT_IDS` | buyurtmalar keladigan Telegram ID'lar, vergul bilan (masalan opangiz va siz) |
+   | `OWNER_IDS` | saytda «Admin panel» tugmasi koʻrinadigan Telegram ID'lar, vergul bilan (faqat doʻkon egalari) |
    | `PUBLIC_URL` | `https://mavi.uz` (domen ulangandan keyin) |
    | `SESSION_SECRET` | istalgan uzun tasodifiy matn |
    | `ANTHROPIC_API_KEY` | AI yordamchilar va agentlar uchun (busiz ular oddiy rejimda ishlaydi) |
