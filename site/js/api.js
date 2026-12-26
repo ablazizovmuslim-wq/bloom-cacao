@@ -18,13 +18,19 @@
 
   async function detect() {
     if (location.protocol === 'file:') return;
-    try {
-      var r = await fetch('/api/config', { headers: { Accept: 'application/json' } });
-      if (r.ok) {
-        var j = await r.json();
-        if (j && j.mode === 'server') { mode = 'server'; config = j; }
-      }
-    } catch (e) { /* demo */ }
+    // on the real shop a lost connection must never turn into demo mode: an order would stay in the browser and get lost
+    var real = /(^|\.)bloomcacao\.uz$|\.railway\.app$/.test(location.hostname);
+    for (var i = 0; i < (real ? 4 : 1); i++) {
+      try {
+        var r = await fetch('/api/config', { headers: { Accept: 'application/json' } });
+        if (r.ok) {
+          var j = await r.json();
+          if (j && j.mode === 'server') { mode = 'server'; config = j; return; }
+        }
+      } catch (e) { /* try again */ }
+      if (real) await new Promise(function (ok) { setTimeout(ok, 500 * (i + 1)); });
+    }
+    if (real) mode = 'server';
   }
 
   function demoCall(route, body) {
