@@ -503,6 +503,15 @@ function readBody(req, limit) {
   });
 }
 const hits = new Map();
+// The visitor's address. Behind the Cloudflare proxy every request comes from Cloudflare, so the real one is in CF-Connecting-IP;
+// that header is believed only when the request really came from Cloudflare (https://www.cloudflare.com/ips-v4).
+const CF_NETS = '173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22'
+  .split(' ').map((c) => { const [a, n] = c.split('/'); return [ip4(a) >>> (32 - n), 32 - n]; });
+function ip4(a) { const q = String(a).split('.').map(Number); return q.length === 4 && q.every((x) => x >= 0 && x < 256) ? ((q[0] << 24) | (q[1] << 16) | (q[2] << 8) | q[3]) >>> 0 : -1; }
+function clientIp(req) {
+  const from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim(), cf = String(req.headers['cf-connecting-ip'] || '').trim(), n = ip4(from);
+  return cf && n >= 0 && CF_NETS.some(([net, sh]) => (n >>> sh) === net) ? cf : from;
+}
 function limited(ip, key, max, windowMs) {
   const win = windowMs || 60000, k = ip + ':' + key, now = Date.now(), arr = (hits.get(k) || []).filter((t) => now - t < win);
   arr.push(now); hits.set(k, arr); return arr.length > max;
@@ -546,10 +555,14 @@ function serveFile(res, file, cache, req) {
   });
 }
 
+// index.html has one small inline script (reload when css/js did not arrive); the policy allows exactly that text by its hash
+function inlineHash() {
+  try { const m = /<script id="net">([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(SITE, 'index.html'), 'utf8')); return m ? " 'sha256-" + crypto.createHash('sha256').update(m[1]).digest('base64') + "'" : ''; } catch (e) { return ''; }
+}
 // Security headers for every response. frame-ancestors lets the shop still open as a Telegram Mini App (web.telegram.org).
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://telegram.org",
+  "script-src 'self' https://telegram.org" + inlineHash(),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
@@ -614,7 +627,7 @@ const server = http.createServer(async (req, res) => {
   secure(res);
   let url, p;
   try { url = new URL(req.url, 'http://x'); p = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end('bad request'); }
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+  const ip = clientIp(req);
   try {
     if (p === '/healthz') return send(res, 200, { ok: true });
     if (p.startsWith('/tg/') && req.method === 'POST') {

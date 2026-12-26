@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#3b2216">
+<style>html.net body>*{display:none!important}html.net,html.net body{background:#24130b;margin:0;min-height:100vh}html.net::before{content:attr(data-net);position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;white-space:pre-line;font:500 18px/1.7 system-ui,sans-serif;color:#f3d98f;background:#24130b;cursor:pointer}</style>
+<script id="net">/* the connection dropped and a style or a script did not arrive: never show a bare page, try again by itself */
+(function(){var D=document,H=D.documentElement,S,L,n=0,k,g,T=[["Internet sust ekan.\nSayt qayta ulanmoqda…","Ulanib boʻlmadi.\nQayta urinish uchun ekranni bosing ↻"],["Слабый интернет.\nСайт подключается снова…","Не удалось подключиться.\nНажмите на экран, чтобы повторить ↻"],["Weak connection.\nTrying again…","Could not connect.\nTap the screen to try again ↻"]];
+try{S=sessionStorage;L=localStorage;k=+(S.getItem("bc_net")||0);g=L.getItem("bc_klip")}catch(e){k=9}
+var t=T[{ru:1,en:2}[(function(){try{return L.getItem("mavi_lang")}catch(e){}})()]||0];
+function again(c){try{S.setItem("bc_net",c);S.removeItem("bc_intro");if(!g)L.removeItem("bc_klip")}catch(e){}location.reload()}
+addEventListener("error",function(e){var x=e.target,u=x&&(x.src||x.href)||"";if(!x||!/^(LINK|SCRIPT)$/.test(x.tagName)||x.type==="module"||u.indexOf(location.origin+"/")||/\.(png|ico)/.test(u)||n++)return;
+H.setAttribute("data-net",t[k<3?0:1]);H.classList.add("net");if(k<3)setTimeout(function(){again(k+1)},[1200,3500,8000][k]);else addEventListener("click",function(){again(0)})},true);
+addEventListener("load",function(){if(!n)try{S.removeItem("bc_net")}catch(e){}})})();</script>
 <title>Bloom &amp; Cacao — qoʻlda tayyorlangan shokolad, bon-bon va gulli choy | Andijon</title>
 <meta name="description" content="Bloom &amp; Cacao — Andijonda qoʻlda tayyorlangan premium shokolad, bon-bon, sovgʻa bokslari va gulli choylar. Oʻz boksingizni yigʻing, uyga yetkazib beramiz.">
 <link rel="canonical" href="https://bloomcacao.uz/">
