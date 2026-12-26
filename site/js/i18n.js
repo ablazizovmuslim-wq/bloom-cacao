@@ -296,9 +296,10 @@
   }
   function tl(o) { if (!o) return ''; if (typeof o === 'string') return o; return o[lang] || o.uz || ''; }
   function district(id) { var d = D.districts[id]; return d ? d[IDX[lang]] : id; }
-  function faq() { return FAQ.map(function (f) { return { q: f[0][IDX[lang]], a: f[1][IDX[lang]] }; }); }
+  function faq() { return FAQ.map(function (f) { var B = window.I18N && window.I18N.brand || 'Bloom & Cacao', b = function (x) { return x.replace(/\{B\}/g, B); }; return { q: b(f[0][IDX[lang]]), a: b(f[1][IDX[lang]]) }; }); }
   window.I18N = {
     brand: (function () { try { return localStorage.getItem('bc_brand') || 'Bloom & Cacao'; } catch (e) { return 'Bloom & Cacao'; } })(),
+    add: function (o) { Object.keys(o).forEach(function (k) { D[k] = o[k]; }); },
     t: t, tl: tl, district: district, faq: faq,
     get lang() { return lang; },
     set: function (l) { if (!IDX.hasOwnProperty(l)) return; lang = l; try { localStorage.setItem('mavi_lang', l); } catch (e) {} document.documentElement.lang = l; },

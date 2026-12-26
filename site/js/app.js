@@ -49,7 +49,7 @@
     setMode('day', true);
     if (API.mode === 'server' && W.initData && !API.loggedIn()) { try { await API.webappLogin(W.initData); } catch (e) { console.warn('webapp login', e); } }
     var sp = W.initDataUnsafe && W.initDataUnsafe.start_param;
-    if (sp && /^(pass|luck)-[A-Za-z0-9]+$/.test(sp)) history.replaceState(null, '', '#' + sp);
+    if (sp && /^(pass|luck|track)-[A-Za-z0-9]+$/.test(sp)) history.replaceState(null, '', '#' + sp);
   }
   async function loadCatalog() {
     try { S.cat = await API.call('catalog', {}); M._loadedAt = performance.now(); }
@@ -66,7 +66,7 @@
     $$('.langs button').forEach(function (b) { b.classList.toggle('on', b.dataset.lang === I18N.lang); });
     renderStatic(soft);
     M.renderMenu(); renderBayram(); M.renderBadge(); renderAccBtn();
-    ['renderAI', 'renderStory', 'renderBox', 'renderKits', 'renderBonbon', 'renderBar', 'renderToy', 'renderClub', 'renderGames', 'renderReviews', 'renderClasses', 'renderCorp', 'renderFaq', 'renderFooter']
+    ['renderSearch', 'renderPair', 'renderAI', 'renderStory', 'renderBox', 'renderKits', 'renderBonbon', 'renderBar', 'renderToy', 'renderClub', 'renderGames', 'renderReviews', 'renderClasses', 'renderCorp', 'renderFaq', 'renderFooter']
       .forEach(function (f) { if (M[f]) try { M[f](); } catch (e) { console.error(f, e); } });
     if ($('#cartD').classList.contains('open')) renderCart();
     if ($('#accD').classList.contains('open')) renderAcc();
@@ -104,16 +104,18 @@
     if (!S.cat) return;
     var favs = M.favs(), now = M.now();
     var list = S.cat.products.filter(function (p) {
+      if (S.q) return M.match(p, S.q);
       if (p.holiday) return false;
       if (S.filter === 'fav') return favs.indexOf(p.id) >= 0;
       return S.filter === 'all' || p.cat === S.filter;
     });
     $('#grid').innerHTML = list.map(function (p, i) { return card(p, i, favs, now, keep); }).join('') ||
-      '<p class="lead corm" style="text-align:center;margin:30px auto">' + (S.filter === 'fav' ? t('wish_lead') : t('menu_soon')) + '</p>';
+      '<p class="lead corm" style="text-align:center;margin:30px auto">' + (S.q ? t('se_none', esc(S.q)) : S.filter === 'fav' ? t('wish_lead') : t('menu_soon')) + '</p>';
+    if (S.filter === 'fav' && !S.q && list.length) $('#grid').insertAdjacentHTML('afterbegin', '<div class="wishbar"><button type="button" class="ghost" data-wishopen>' + t('ws_btn') + '</button></div>');
     // holiday collection
     var h = S.cat.holiday, col = $('#collection');
     var hp = h ? S.cat.products.filter(function (p) { return p.holiday === h.id; }) : [];
-    if (h && hp.length && h.days <= 45) {
+    if (h && hp.length && h.days <= 45 && !S.q) {
       col.innerHTML = '<div class="collection"><h3 class="serif">' + t('collection', t('hol_' + h.id)) + '</h3><div class="grid">' + hp.map(function (p, i) { return card(p, i, favs, now, keep); }).join('') + '</div></div>';
     } else col.innerHTML = '';
     if (keep) $$('.card', $('#menu')).forEach(function (c) { c.classList.add('in'); fillBar(c); });
@@ -130,9 +132,9 @@
     var leftTxt = p.dropAt && !locked ? t('drop_live', left) : t('left_today', left);
     return '<article class="card' + (keep ? ' in' : '') + (locked ? ' locked' : '') + '" style="--i:' + i + '" data-id="' + p.id + '">' + tag +
       '<button type="button" class="fav' + (favs.indexOf(p.id) >= 0 ? ' on' : '') + '" data-fav="' + p.id + '" aria-label="' + t('fav_add') + '">' + M.heart + '</button>' +
-      '<div class="ph live" data-cat="' + p.cat + '"><img src="' + esc(p.img) + '" alt="' + esc(tl(p.name)) + '" loading="lazy"><i class="glint"></i>' + (p.cat === 'brule' ? '<i class="steam"></i><i class="steam s2"></i>' : '') +
+      '<div class="ph live" data-cat="' + p.cat + '" data-prod="' + p.id + '"><img src="' + esc(p.img) + '" alt="' + esc(tl(p.name)) + '" loading="lazy"><i class="glint"></i>' + (p.cat === 'brule' ? '<i class="steam"></i><i class="steam s2"></i>' : '') +
       (locked ? '<div class="lockbox"><div>' + t('drop_in') + '<b data-drop="' + p.dropAt + '">' + M.dur(p.dropAt - now) + '</b></div></div>' : '') + '</div>' +
-      '<div class="info"><h3>' + esc(tl(p.name)) + '</h3><p class="s">' + esc(tl(p.sub)) + '</p>' +
+      '<div class="info"><h3><button type="button" class="pname" data-prod="' + p.id + '">' + esc(tl(p.name)) + '</button></h3><p class="s">' + esc(tl(p.sub)) + '</p>' +
       '<p class="price corm" data-v="' + p.dealPrice + '">' + (keep ? som(p.dealPrice) : '0 ' + t('som')) + (p.deal ? '<span class="oldp">' + M.fmt(p.price) + '</span>' : '') + '</p>' +
       '<div class="bar"><i data-w="' + (p.total ? left / p.total * 100 : 0) + '"></i></div><p class="left">' + leftTxt + '</p>' + btn + '</div></article>';
   }
@@ -256,7 +258,7 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('.more')) $('.more').classList.remove('open'); });
     $('#cartOpen').addEventListener('click', function () { openCart(); });
     $('#accBtn').addEventListener('click', function () { if (S.me) openAcc(); else M.login(); });
-    $('#filters').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; $$('#filters .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); M.renderMenu(); FX.observe($('#menu')); });
+    $('#filters').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; S.q = ''; if ($('#seIn')) { $('#seIn').value = ''; $('#search .sx').hidden = true; } $$('#filters .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); M.renderMenu(); FX.observe($('#menu')); });
     document.addEventListener('click', function (e) {
       var a = e.target.closest('[data-add]');
       if (a) {
@@ -266,6 +268,7 @@
         return;
       }
       var f = e.target.closest('[data-fav]'); if (f) { M.toggleFav(f.dataset.fav, f); return; }
+      if (e.target.closest('[data-wishopen]')) { if (S.me) { openAcc(); var wn = $('#wNote'); if (wn) setTimeout(function () { wn.scrollIntoView({ block: 'center' }); }, 500); } else M.login(); return; }
       var n = e.target.closest('[data-notify]'); if (n) { notify(n.dataset.notify); return; }
       var cp = e.target.closest('[data-copy]'); if (cp) { copy(cp.dataset.copy); return; }
     });
@@ -294,6 +297,7 @@
     if (/^gift-[A-Za-z0-9]+$/.test(h)) M.giftView && M.giftView(h.slice(5));
     else if (/^wish-[a-z0-9]+$/.test(h)) M.wishView && M.wishView(h.slice(5));
     else if (/^pass-[A-Za-z0-9]+$/.test(h)) M.passView && M.passView(h.slice(5));
+    else if (/^track-[A-Za-z0-9]+$/.test(h)) M.trackView(h.slice(6));
     else if (/^luck-[A-Za-z0-9]+$/.test(h)) {
       try { sessionStorage.setItem('bc_luck', h.slice(5)); } catch (e) {}
       history.replaceState(null, '', location.pathname);
@@ -307,7 +311,7 @@
   function coDefaults() {
     var u = S.me && S.me.user, saved = M.store('mavi_co') || {};
     return Object.assign({ name: u ? u.name : '', phone: u ? u.phone : '', district: '', address: '', date: S.cat.today, time: '', gift: { on: false, to: '', phone: '', secret: false },
-      cardText: '', cardDesign: 'cream', voice: '', engrave: '', flower: '', comment: '', pay: 'cash', useWallet: false, promo: '' }, saved, { voice: '', promo: saved.promo || '' });
+      cardText: '', cardDesign: 'cream', voice: '', engrave: '', flower: '', comment: '', pay: 'cash', useWallet: false, promo: '' }, saved, { voice: '', wish: '', promo: saved.promo || '' });
   }
   function renderCart() {
     if (!S.co) S.co = coDefaults();
@@ -323,7 +327,7 @@
   M.renderCart = renderCart;
 
   function cartStep1() {
-    if (!S.cart.length) return '<div class="db cart-empty"><div class="ce-ico">' + document.getElementById('tpl-crown').innerHTML + '</div><p class="empty corm">' + t('empty') + '</p><p class="hint">' + t('empty_hint') + '</p><a class="cta sm" href="#menu" data-gomenu>' + t('to_menu') + '</a></div>';
+    if (!S.cart.length) return '<div class="db cart-empty"><div class="ce-ico">' + document.getElementById('tpl-crown').innerHTML + '</div><p class="empty corm">' + t('empty') + '</p><p class="hint">' + t('empty_hint') + '</p><a class="cta sm" href="#menu" data-gomenu>' + t('to_menu') + '</a>' + (S.me && S.me.orders[0] ? '<button type="button" class="ghost" data-rlast style="margin-top:10px">' + t('rp_last') + '</button>' : '') + '</div>';
     var items = 0;
     var rows = S.cart.map(function (l, i) {
       var p = M.linePrice(l), sum = p * (l.qty || 1); items += sum;
@@ -336,6 +340,7 @@
   }
   function bindStep1(d) {
     d.onclick = function (e) {
+      if (e.target.closest('[data-rlast]')) { M.repeat(S.me.orders[0]); return; }
       if (e.target.closest('[data-gomenu]')) { M.drawer('cartD', false); return; }
       var m = e.target.closest('[data-m]'), p = e.target.closest('[data-p]'), r = e.target.closest('[data-rm]');
       if (m) { var l = S.cart[+m.dataset.m]; l.qty--; if (l.qty <= 0) S.cart.splice(+m.dataset.m, 1); }
@@ -360,12 +365,12 @@
       '<label class="field">' + t('f_phone') + '<input name="phone" type="tel" inputmode="tel" value="' + esc(c.phone) + '" placeholder="+998" autocomplete="tel" required></label></div>' +
       '<label class="chk"><input type="checkbox" name="giftOn"' + (c.gift.on ? ' checked' : '') + '><span>🎁 ' + t('f_gift') + '</span></label>' +
       (c.gift.on ? '<div class="sub3"><label class="field">' + t('f_gift_to') + '<input name="giftTo" value="' + esc(c.gift.to) + '"></label><label class="field">' + t('f_gift_phone') + '<input name="giftPhone" type="tel" value="' + esc(c.gift.phone) + '"></label>' +
-        '<label class="chk"><input type="checkbox" name="giftSecret"' + (c.gift.secret ? ' checked' : '') + '><span>' + t('f_secret') + '</span></label></div>' : '') +
+        '<label class="chk"><input type="checkbox" name="giftSecret"' + (c.gift.secret ? ' checked' : '') + '><span>' + t('f_secret') + '</span></label><label class="chk"><input type="checkbox" name="giftPick"' + (c.gift.pick ? ' checked' : '') + '><span>📍 ' + t('gp_chk') + '</span></label>' + (c.gift.pick ? '<p class="hint">' + t('gp_hint') + '</p>' : '') + '</div>' : '') +
       '<label class="field">' + t('f_district') + '<select name="district"><option value="">—</option>' + dists + '</select></label>' +
       '<div class="route" aria-hidden="true"><svg viewBox="0 0 400 56" preserveAspectRatio="none"><path d="M10 40 C80 10 140 50 200 28 S330 10 390 30" fill="none" stroke="#c9a06a" stroke-width="3" stroke-dasharray="8 8"/></svg>' +
       '<svg class="car" viewBox="0 0 48 28"><rect x="4" y="8" width="34" height="12" rx="4" fill="#3b2216"/><path d="M12 8 L18 2 H30 L36 8Z" fill="#5b3423"/><rect x="20" y="4" width="8" height="4" fill="#bfe8dc"/><circle cx="13" cy="21" r="4" fill="#2b1a0b"/><circle cx="31" cy="21" r="4" fill="#2b1a0b"/><text x="21" y="17" font-size="6" fill="#e6c277" text-anchor="middle">♥</text></svg>' +
       '<svg class="pin" viewBox="0 0 24 32"><path d="M12 31s10-11 10-18a10 10 0 0 0-20 0c0 7 10 18 10 18z" fill="#c94b6d"/><circle cx="12" cy="13" r="4" fill="#fff"/></svg></div>' +
-      '<label class="field">' + t('f_address') + '<input name="address" value="' + esc(c.address) + '" autocomplete="street-address"></label>' +
+      (c.gift.on && c.gift.pick ? '' : '<label class="field">' + t('f_address') + '<input name="address" value="' + esc(c.address) + '" autocomplete="street-address"></label>' + M.mapBtn(c.geo)) +
       '<div class="field">' + t('f_date') + '<div class="opts"><button type="button" class="opt' + (dateMode === 'today' ? ' on' : '') + '" data-date="' + today + '">' + t('today') + '</button><button type="button" class="opt' + (dateMode === 'tomorrow' ? ' on' : '') + '" data-date="' + tomorrow + '">' + t('tomorrow') + '</button>' +
       '<input type="date" name="date" min="' + today + '" max="' + MaviLogic.addDays(today, 90) + '" value="' + c.date + '" style="flex:1;min-height:44px;border:1px solid #cfae73;border-radius:12px;padding:0 10px;background:#fffaf0">' + '</div>' +
       (c.date > today ? '<small style="color:#8e2445">✦ ' + t('preorder') + '</small>' : '') + '</div>' +
@@ -397,12 +402,12 @@
   function bindStep2(d) {
     var f = $('#coForm', d), c = S.co;
     var read = function () {
-      c.name = f.name.value; c.phone = f.phone.value; c.district = f.district.value; c.address = f.address.value; c.time = f.time.value;
+      c.name = f.name.value; c.phone = f.phone.value; c.district = f.district.value; if (f.address) c.address = f.address.value; c.time = f.time.value;
       c.cardText = f.cardText.value; c.engrave = f.engrave.value; c.comment = f.comment.value; c.promo = f.promo.value.trim().toUpperCase();
       c.date = f.date.value || S.cat.today;
       if (f.flower) c.flower = f.flower.value.trim();
       if (f.useWallet) c.useWallet = f.useWallet.checked;
-      if (f.giftTo) { c.gift.to = f.giftTo.value; c.gift.phone = f.giftPhone.value; c.gift.secret = f.giftSecret.checked; }
+      if (f.giftTo) { c.gift.to = f.giftTo.value; c.gift.phone = f.giftPhone.value; c.gift.secret = f.giftSecret.checked; c.gift.pick = f.giftPick.checked; }
       M.store('mavi_co', Object.assign({}, c, { voice: '' }));
     };
     f.addEventListener('input', function (e) {
@@ -414,13 +419,15 @@
     f.addEventListener('change', function (e) {
       read();
       if (e.target.name === 'giftOn') { c.gift.on = e.target.checked; rerender(); return; }
+      if (e.target.name === 'giftPick') { rerender(); return; }
       if (e.target.name === 'district') moveCar();
       if (e.target.name === 'date') rerender();
       quote();
     });
     d.onclick = function (e) {
       var b;
-      if ((b = e.target.closest('[data-date]'))) { read(); c.date = b.dataset.date; rerender(); }
+      if (e.target.closest('[data-map]')) { read(); M.mapPick(c.geo, function (g) { c.geo = g; read(); rerender(); }); }
+      else if ((b = e.target.closest('[data-date]'))) { read(); c.date = b.dataset.date; rerender(); }
       else if ((b = e.target.closest('[data-pay]'))) { c.pay = b.dataset.pay; $$('[data-pay]', d).forEach(function (x) { x.classList.toggle('on', x === b); }); }
       else if ((b = e.target.closest('[data-des]'))) { c.cardDesign = b.dataset.des; $$('[data-des]', d).forEach(function (x) { x.classList.toggle('on', x === b); }); $('#env').style.setProperty('--cardbg', DESIGNS[c.cardDesign]); }
       else if (e.target.closest('[data-seal]')) { read(); $('#env').classList.add('sealed'); var r = $('#env').getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 14, true); M.toast(t('sealed')); }
@@ -443,7 +450,7 @@
   function payload() {
     var c = S.co;
     return { lines: S.cart, name: c.name, phone: c.phone, district: c.district, address: c.address, date: c.date, time: c.time, comment: c.comment,
-      pay: c.pay, useWallet: c.useWallet, promo: c.promo, engrave: c.engrave, flower: c.flower, cardText: c.cardText, cardDesign: c.cardDesign, voice: c.voice, gift: c.gift };
+      pay: c.pay, useWallet: c.useWallet, promo: c.promo, engrave: c.engrave, flower: c.flower, cardText: c.cardText, cardDesign: c.cardDesign, voice: c.voice, gift: c.gift, geo: c.geo || null, wish: c.wish || '' };
   }
   function quote(showErr) {
     clearTimeout(qTimer);
@@ -491,7 +498,7 @@
     btn.disabled = true; btn.textContent = t('placing');
     try {
       var o = await API.call('order', payload());
-      S.lastOrder = o; S.cart = []; M.saveCart(); S.co.promo = ''; S.co.voice = ''; S.co.cardText = ''; S.co.engrave = ''; S.co.flower = ''; S.co.flowerOther = false; S.co.gift = { on: false, to: '', phone: '', secret: false };
+      S.lastOrder = o; S.cart = []; M.saveCart(); S.co.promo = ''; S.co.voice = ''; S.co.cardText = ''; S.co.engrave = ''; S.co.flower = ''; S.co.flowerOther = false; S.co.wish = ''; S.co.gift = { on: false, to: '', phone: '', secret: false };
       M.store('mavi_co', Object.assign({}, S.co));
       S.coStep = 3; renderCart();
       var r = $('#cartD').getBoundingClientRect();
@@ -504,8 +511,9 @@
   function cartStep3() {
     var o = S.lastOrder; if (!o) return '';
     var link = o.gift ? location.origin + location.pathname + '#gift-' + o.gift.code : '';
+    if (o.gift && o.gift.pick) setTimeout(function () { var x = $('#cartD .sub3 b'); if (x) x.insertAdjacentHTML('afterend', '<p class="hint">' + t('gp_wait') + '</p>'); });
     return '<div class="db" style="text-align:center;align-items:center">' + document.getElementById('tpl-crown').innerHTML.replace('width="40" height="22"', 'width="110" height="60"') +
-      '<h3 class="serif" style="font-size:30px;margin:6px 0">' + t('done_t', o.id) + '</h3><p>' + t('done_p') + '</p>' + track(o) +
+      '<h3 class="serif" style="font-size:30px;margin:6px 0">' + t('done_t', o.id) + '</h3><p>' + t('done_p') + '</p>' + track(o) + (o.pass ? '<button type="button" class="ghost" data-track="' + esc(o.pass) + '">📍 ' + t('tr_btn') + '</button><span class="code" data-copy="' + esc(location.origin + location.pathname + '#track-' + o.pass) + '" style="word-break:break-all;font-size:12px">' + t('tr_link') + ' ⧉</span>' : '') +
       (link ? '<div class="sub3" style="width:100%"><b>' + t('gift_link') + '</b><span class="code" data-copy="' + esc(link) + '" style="word-break:break-all">' + esc(link) + '</span></div>' : '') +
       (API.mode === 'demo' ? '<p class="hint">' + t('done_demo') + '</p>' : '') + '</div>' +
       '<div class="df"><button class="order" type="button" data-cx2>' + t('close') + '</button></div>';
@@ -513,8 +521,8 @@
   function bindStep3(d) { d.onclick = null; var b = d.querySelector('[data-cx2]'); if (b) b.onclick = function () { M.drawer('cartD', false); }; }
   function track(o) {
     if (o.status === 'cancelled') return '<p class="hint">✕ ' + t('st_cancelled') + '</p>';
-    var st = ['new', 'accepted', 'on_way', 'delivered'], cur = st.indexOf(o.status);
-    var icons = ['✓', '♨', '🚚', '🎁'];
+    var st = ['new', 'accepted', 'packed', 'on_way', 'delivered'], cur = st.indexOf(o.status);
+    var icons = ['✓', '♨', '🎀', '🚚', '🎁'];
     return '<div class="track3" style="width:100%">' + st.map(function (s, i) {
       return (i ? '<i class="' + (i <= cur ? 'on' : '') + '"></i>' : '') + '<b class="' + (i <= cur ? 'on' : '') + (i === cur ? ' cur' : '') + '" title="' + t('st_' + s) + '">' + icons[i] + '</b>';
     }).join('') + '</div><div class="hint" style="text-align:center">' + t('st_' + o.status) + '</div>';
@@ -562,7 +570,8 @@
         ((o.photos || []).length ? '<p class="hint" style="margin:8px 0 4px">📸 ' + t('order_photos') + '</p><div class="ophs">' + o.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt=""></a>'; }).join('') + '</div>' : '') +
         (o.bonus && o.bonus.length ? '<div class="bonus">' + t('order_bonus') + ': ' + esc(o.bonus.join(', ')) + '</div>' : '') +
         (o.gift && o.gift.opened ? '<p class="hint">🎁 ' + t('gift_sent') + (o.gift.thanks ? ' «' + esc(o.gift.thanks) + '»' : '') + '</p>' : '') +
-        '<div class="acts"><button type="button" data-repeat="' + o.id + '">↻ ' + t('repeat') + '</button>' +
+        (o.gift && o.gift.pick ? '<p class="hint">' + t(o.gift.picked ? 'gp_done' : 'gp_wait') + '</p>' : '') +
+        '<div class="acts">' + (o.pass ? '<button type="button" data-track="' + esc(o.pass) + '">📍 ' + t('tr_btn') + '</button>' : '') + '<button type="button" data-repeat="' + o.id + '">↻ ' + t('repeat') + '</button>' +
         (o.pass && o.status !== 'cancelled' ? '<button type="button" data-pass="' + esc(o.pass) + '">🏷 ' + t('pass_btn') + '</button>' : '') +
         (o.status === 'delivered' && !o.reviewed ? '<button type="button" data-review="' + o.id + '">★ ' + t('leave_review') + '</button>' : '') +
         (o.gift ? '<button type="button" data-copy="' + esc(location.origin + location.pathname + '#gift-' + o.gift.code) + '">🔗 ' + t('gift_link') + '</button>' : '') + '</div></div>';
@@ -571,7 +580,6 @@
       var k = 'tx_' + x.kind; return '<div><span>' + t(k, x.note) + '</span><b class="' + (x.amount >= 0 ? 'p' : 'm') + '">' + (x.amount >= 0 ? '+' : '') + M.fmt(x.amount) + '</b></div>';
     }).join('');
     var bd = me.badges.map(function (b) { return '<div class="bdg' + (b.on ? ' on' : '') + '"><i>' + t('b_' + b.id).charAt(0) + '</i>' + t('b_' + b.id) + '</div>'; }).join('');
-    var dates = (u.dates || []).map(function (x, i) { return '<span class="chip" style="display:inline-flex;align-items:center;gap:6px">' + esc(x.name) + ' · ' + x.md + '<button type="button" data-deldate="' + i + '" style="border:0;background:none;color:inherit">×</button></span>'; }).join('');
     var wishLink = me.wish ? location.origin + location.pathname + '#wish-' + me.wish.code : '';
     d.innerHTML = '<div class="dh"><h2 class="serif">' + t('acc') + '</h2><button class="x" type="button" data-ax aria-label="' + t('close') + '">×</button></div><div class="db">' +
       (u.isBirthday ? '<div class="bdaybanner"><b class="serif" style="font-size:22px">' + t('happy_bday', esc(u.name)) + '</b><br>' + t('bday_gift', S.cat.settings.birthdayPercent) + '</div>' : '') +
@@ -585,12 +593,11 @@
       '<p class="acc-h">' + t('badges') + '</p><div class="bgrid">' + bd + '</div>' +
       '<p class="acc-h">' + t('my_orders') + '</p>' + orders +
       '<p class="acc-h">' + t('wish_title') + '</p><p class="hint">' + t('wish_lead') + ' (' + M.favs().length + ' ♥)</p>' +
+      '<input id="wNote" class="numin" style="width:100%" maxlength="140" placeholder="' + t('ws_note') + '" value="' + esc(me.wish && me.wish.note || '') + '">' +
       '<button type="button" class="ghost" data-wish>🔗 ' + t('wish_share') + '</button>' + (wishLink ? '<span class="code" data-copy="' + esc(wishLink) + '" style="word-break:break-all;font-size:12px">' + esc(wishLink) + '</span>' : '') +
-      '<p class="acc-h">' + t('dates_t') + '</p><p class="hint">' + t('dates_p') + '</p>' +
-      '<label class="field">' + t('my_bday') + ' (' + t('bday_gift', S.cat.settings.birthdayPercent) + ')<input type="text" id="myBday" placeholder="MM-DD, 03-02" value="' + esc(u.birthday) + '" maxlength="5"></label>' +
-      '<div class="dates">' + dates + '</div><div style="display:flex;gap:8px"><input id="dName" placeholder="' + t('who') + '" style="flex:1;min-height:44px;border:1px solid #cfae73;border-radius:12px;padding:0 12px;background:#fffaf0">' +
-      '<input id="dMd" placeholder="MM-DD" maxlength="5" style="width:90px;min-height:44px;border:1px solid #cfae73;border-radius:12px;padding:0 12px;background:#fffaf0"><button type="button" class="ghost" data-adddate style="padding:0 14px">+</button></div>' +
-      '<button type="button" class="ghost" data-savedates>' + t('save') + '</button>' +
+      '<p class="acc-h">' + t('dates_t') + '</p><p class="hint">' + t('cl_p') + '</p>' +
+      '<label class="field">' + t('my_bday') + ' (' + t('bday_gift', S.cat.settings.birthdayPercent) + ')<input type="date" id="myBday" value="' + (u.birthday ? '2000-' + esc(u.birthday) : '') + '"></label>' +
+      '<div id="calApp">' + M.calHtml(u) + '</div>' +
       '</div><div class="df"><button type="button" class="ghost" data-logout>' + t('logout') + '</button></div>';
     I18N.apply(d);
     d.querySelector('[data-ax]').onclick = function () { M.drawer('accD', false); };
@@ -626,26 +633,32 @@
     }
     if ((b = e.target.closest('[data-repeat]'))) {
       var o = me.orders.find(function (x) { return x.id === +b.dataset.repeat; });
-      o.lines.forEach(function (l) { var c = Object.assign({}, l); delete c.price; delete c.sum; delete c.name; delete c.deal; if (c.type === 'product' && !M.prod(c.id)) return; S.cart.push(c); });
-      M.saveCart(); M.drawer('accD', false); openCart(); return;
+      M.drawer('accD', false); M.repeat(o); return;
     }
     if ((b = e.target.closest('[data-review]'))) { M.reviewForm(+b.dataset.review); return; }
     if (e.target.closest('[data-topup]')) { topupForm(); return; }
     if (e.target.closest('[data-logout]')) { API.logout(); S.me = null; M.drawer('accD', false); renderAll(true); return; }
     if (e.target.closest('[data-wish]')) {
-      try { var w = await M.call('wishSave', { items: M.favs() }); me.wish = w; var link = location.origin + location.pathname + '#wish-' + w.code; copy(link); renderAcc(); } catch (er) {}
+      if (!M.favs().length) { M.toast(t('ws_empty'), true); return; }
+      try { var w = await M.call('wishSave', { items: M.favs(), note: $('#wNote') ? $('#wNote').value : '' }); me.wish = w; var link = location.origin + location.pathname + '#wish-' + w.code; copy(link); renderAcc(); } catch (er) {}
       return;
     }
-    if (e.target.closest('[data-adddate]')) {
-      var n = $('#dName').value.trim(), md = $('#dMd').value.trim();
-      if (!n || !/^\d{2}-\d{2}$/.test(md)) { M.toast(t('err_need_fields'), true); return; }
-      me.user.dates = (me.user.dates || []).concat({ name: n, md: md }); renderAcc(); return;
-    }
-    if ((b = e.target.closest('[data-deldate]'))) { me.user.dates.splice(+b.dataset.deldate, 1); renderAcc(); return; }
-    if (e.target.closest('[data-savedates]')) {
-      try { var u = await M.call('profile', { dates: me.user.dates, birthday: $('#myBday').value.trim() }); me.user = Object.assign(me.user, u); M.toast(t('saved')); await loadMe(); renderAcc(); } catch (er) {}
-    }
+    if ((b = e.target.closest('[data-cm]'))) { M.calMove(+b.dataset.cm); $('#calApp').innerHTML = M.calHtml(me.user); return; }
+    if ((b = e.target.closest('[data-cday]'))) { var cf = $('#calF'); cf.d.value = b.dataset.cday; $$('#calApp [data-cday]').forEach(function (x) { x.classList.toggle('sel', x === b); }); cf.n.focus(); return; }
+    if ((b = e.target.closest('[data-cdel]'))) { saveDates(me.user.dates.filter(function (_, i) { return i !== +b.dataset.cdel; })); return; }
   }
+  async function saveDates(list) {
+    try { S.me.user = Object.assign(S.me.user, await M.call('profile', { dates: list })); $('#calApp').innerHTML = M.calHtml(S.me.user); M.toast(t('saved')); } catch (er) {}
+  }
+  $('#accD').addEventListener('submit', function (e) {
+    var f = e.target; if (f.id !== 'calF') return; e.preventDefault();
+    if (!f.n.value.trim() || !f.d.value) return;
+    saveDates((S.me.user.dates || []).concat({ name: f.n.value.trim(), md: f.d.value.slice(5), kind: f.k.value, before: +f.b.value }));
+  });
+  $('#accD').addEventListener('change', async function (e) {
+    if (e.target.id !== 'myBday') return;
+    try { S.me.user = Object.assign(S.me.user, await M.call('profile', { birthday: e.target.value.slice(5) })); M.toast(t('saved')); } catch (er) {}
+  });
   function topupForm() {
     var s = M.set();
     var b = M.modal('<h2 class="serif">' + t('topup_t') + '</h2><p>' + t('topup_p') + '</p>' +

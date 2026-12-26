@@ -863,7 +863,7 @@ function iconScene(key) {
 
 
 /* ---------------- frame loop: draw every visible piece into its rectangle ---------------- */
-let prev = 0, lw = 0, lh = 0, slow = 0, fast = 0;
+let prev = 0, lw = 0, lh = 0, slow = 0, fast = 0, idle = false;
 const camAspect = (cam, a) => { if (Math.abs(cam.aspect - a) > 1e-3) { cam.aspect = a; cam.updateProjectionMatrix(); } };
 function rectOf(el, vw, vh) {
   if (!el || !el.isConnected) return null;
@@ -883,6 +883,9 @@ function frame(now) {
   if (D.hidden) return;
   const vw = D.documentElement.clientWidth, vh = innerHeight;
   if (vw !== lw || vh !== lh) { lw = vw; lh = vh; R.setSize(vw, vh, false); }
+  let any = false; views.forEach(v => { if (!any && rectOf(v.mount, vw, vh)) any = true; }); if (!any) for (const el of icons) if (rectOf(el, vw, vh)) { any = true; break; }
+  if (!any) { if (!idle) { idle = true; R.setScissorTest(false); R.clear(true, true, true); layer.style.visibility = 'hidden'; } return; }
+  if (idle) { idle = false; layer.style.visibility = ''; }
   R.setScissorTest(false); R.clear(true, true, true); R.setScissorTest(true);
   views.forEach((v, k) => {
     const r = rectOf(v.mount, vw, vh); if (!r) return;

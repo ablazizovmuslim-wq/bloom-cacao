@@ -394,7 +394,7 @@
         var price = M.linePrice({ type: 'kit', kit: k.id, cups: sel });
         var dear = kitDear[k.id] !== false;
         return '<article class="kit rv"><div class="kph"><img src="' + esc(k.img) + '" alt="' + esc(tl(k.name)) + '" loading="lazy"><span class="kshine"></span></div>' +
-          '<div class="kin"><h3 class="serif">' + esc(tl(k.name)) + '</h3><p class="hint">' + esc(tl(k.items)) + '</p>' +
+          '<div class="kin"><h3 class="serif">' + esc(tl(k.name)) + '</h3><p class="hint">' + esc(tl(k.items)) + '</p>' + (M.hasRecipe(k.id) ? '<button type="button" class="ghost rcb" data-rcp-open="' + k.id + '">' + t('rc_btn') + '</button>' : '') +
           sel.map(function (cid, i) {
             var it = M.findIn(s.cupItems, cid) || s.cupItems[0];
             return '<div class="cuprow"><div class="cupic"><span class="cupwrap">' + cupSvg(it.color, i) + '<canvas class="b3i" data-b3i="cup|' + esc(it.id) + '|' + esc(it.color) + '" aria-hidden="true"></canvas></span>' + '<small>' + t('cup_n', i + 1) + '</small></div><div class="opts">' +

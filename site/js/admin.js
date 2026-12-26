@@ -1,17 +1,18 @@
 /* Bloom & Cacao — admin panel (Uzbek) */
 (function () {
   'use strict';
-  var app = document.getElementById('app'), D = null, tab = 'orders', ofilter = 'active';
+  var app = document.getElementById('app'), D = null, ST2 = null, tab = 'orders', ofilter = 'active';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var fmt = function (n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
   var som = function (n) { return fmt(n) + ' soʻm'; };
   var dt = function (ms) { return ms ? new Date(ms).toLocaleString('uz') : ''; };
-  var ST = { new: 'Yangi', accepted: 'Tayyorlanmoqda', on_way: 'Yoʻlda', delivered: 'Yetkazildi', cancelled: 'Bekor' };
+  var ST = { new: 'Yangi', accepted: 'Tayyorlanmoqda', packed: 'Qadoqlandi', on_way: 'Yoʻlda', delivered: 'Yetkazildi', cancelled: 'Bekor' };
   var DN = { andijon_sh: 'Andijon shahri', andijon_t: 'Andijon tumani', asaka: 'Asaka', baliqchi: 'Baliqchi', boz: 'Boʻz', buloqboshi: 'Buloqboshi', izboskan: 'Izboskan', jalaquduq: 'Jalaquduq', xojaobod: 'Xoʻjaobod', qorgontepa: 'Qoʻrgʻontepa', marhamat: 'Marhamat', oltinkol: 'Oltinkoʻl', paxtaobod: 'Paxtaobod', shahrixon: 'Shahrixon', ulugnor: 'Ulugʻnor', xonobod: 'Xonobod shahri' };
   var HOL = { newyear: 'Yangi yil', women: '8-mart', navruz: 'Navroʻz', independence: 'Mustaqillik kuni', teachers: 'Ustozlar kuni' };
   function toast(m, err) { var d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = m; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); }
   async function call(r, b) { try { return await API.call(r, b); } catch (e) { toast('Xatolik: ' + (e.code || e.message), true); throw e; } }
-  async function load() { D = await call('admin.data', {}); render(); }
+  var STK = { ombor: 1, retsept: 1, reja: 1, foyda: 1 };
+  async function load() { D = await call('admin.data', {}); if (STK[tab] || ST2) ST2 = await call('admin.stock', {}); render(); }
 
   async function start() {
     await API.ready;
@@ -27,7 +28,7 @@
       try { await API.adminLogin(this.p.value); await load(); } catch (er) { toast('Parol notoʻgʻri', true); }
     };
   }
-  var TABS = [['orders', 'Buyurtmalar'], ['luck', '🍀 Omad'], ['products', 'Mahsulotlar'], ['topups', 'Toʻldirishlar'], ['users', 'Mijozlar'], ['reviews', 'Sharhlar'], ['promos', 'Promokodlar'],
+  var TABS = [['orders', 'Buyurtmalar'], ['reja', '📋 Reja'], ['ombor', '📦 Ombor'], ['retsept', '📖 Tarkib'], ['foyda', '💰 Foyda'], ['luck', '🍀 Omad'], ['products', 'Mahsulotlar'], ['topups', 'Toʻldirishlar'], ['users', 'Mijozlar'], ['reviews', 'Sharhlar'], ['promos', 'Promokodlar'],
     ['chat', 'Chat'], ['classes', 'Master-klass'], ['leads', 'Korporativ'], ['settings', 'Sozlamalar']];
   function badge(k) {
     if (k === 'orders') return D.orders.filter(function (o) { return o.status === 'new'; }).length;
@@ -35,6 +36,7 @@
     if (k === 'reviews') return D.reviews.filter(function (o) { return o.status === 'pending'; }).length;
     if (k === 'chat') return D.chats.filter(function (c) { return c.unread; }).length;
     if (k === 'leads') return D.leads.filter(function (c) { return c.status === 'new'; }).length;
+    if (k === 'ombor' && ST2) return ST2.mats.filter(function (m) { return m.min > 0 && m.stock <= m.min; }).length;
     return 0;
   }
   function render() {
@@ -96,7 +98,7 @@
     w.addEventListener('click', function (ev) { var b = ev.target.closest('[data-pa]'); if (!b) return; if (b.dataset.pa === 'print') window.print(); else w.remove(); });
   }
   app.addEventListener('click', async function (e) {
-    var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); return; }
+    var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; if (STK[tab]) await load(); else render(); return; }
     if (e.target.closest('[data-out]')) { API.adminLogout(); loginView(); return; }
     var a = e.target.closest('[data-act]'); if (!a) return;
     var act = a.dataset.act, id = a.dataset.id;
@@ -106,6 +108,13 @@
       else if (act === 'luckGen') { var made = await call('admin.luckGen', { n: +(document.getElementById('lkN').value || 6) }); await load(); luckPrint(made); return; }
       else if (act === 'luckPrint') { luckPrint((D.luckCodes || []).filter(function (c) { return !c.used; })); return; }
       else if (act === 'qr') { qrSticker(D.orders.find(function (o) { return o.id === +id; })); return; }
+      else if (act === 'labels') { labelsPrint(D.orders.find(function (o) { return o.id === +id; })); return; }
+      else if (act === 'lab1') { labelsPrint(null, id, +(prompt('Nechta etiketka?', '6') || 0)); return; }
+      else if (act === 'matEdit') { matForm(id); return; }
+      else if (act === 'matAdd') { var q = prompt('Qancha qoʻshildi? (kamaytirish uchun minus)', ''); if (!q || !Number(q.replace(',', '.'))) return; await call('admin.mat', { id: id, add: Number(q.replace(',', '.')) }); }
+      else if (act === 'matDel') { if (!confirmBox(a)) return; await call('admin.mat', { id: id, del: true }); }
+      else if (act === 'matSeed') { for (var si = 0; si < SEED.length; si++) if (!ST2.mats.some(function (m) { return m.name === SEED[si][0]; })) await call('admin.mat', { name: SEED[si][0], unit: SEED[si][1], al: SEED[si][2], kind: SEED[si][3] }); }
+      else if (act === 'rcEdit') { recipeForm(id); return; }
       else if (act === 'postPreview' || act === 'postNow') {
         var pv = document.getElementById('postPv');
         if (act === 'postNow' && API.mode === 'demo') { toast('Kanalga joylash sayt serverga qoʻyilgach ishlaydi'); act = 'postPreview'; }
@@ -145,9 +154,10 @@
       var list = D.orders.filter(f);
       return '<h2>Buyurtmalar</h2><div class="row" style="justify-content:flex-start;margin-bottom:12px">' + [['active', 'Faol'], ['all', 'Hammasi'], ['delivered', 'Yetkazilgan'], ['cancelled', 'Bekor']].map(function (x) { return '<button class="btn' + (ofilter === x[0] ? ' on' : '') + '" data-act="ofilter" data-f="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         (list.map(function (o) {
-          var next = { new: [['accepted', 'Qabul qilish'], ['cancelled', 'Bekor']], accepted: [['on_way', 'Yoʻlga chiqdi'], ['cancelled', 'Bekor']], on_way: [['delivered', 'Yetkazildi'], ['cancelled', 'Bekor']] }[o.status] || [];
+          var next = { new: [['accepted', 'Qabul qilish'], ['cancelled', 'Bekor']], accepted: [['packed', 'Qadoqlandi'], ['on_way', 'Yoʻlga chiqdi'], ['cancelled', 'Bekor']], packed: [['on_way', 'Yoʻlga chiqdi'], ['cancelled', 'Bekor']], on_way: [['delivered', 'Yetkazildi'], ['cancelled', 'Bekor']] }[o.status] || [];
           return '<div class="card"><div class="row"><b>#' + o.id + ' · ' + esc(o.name) + ' · <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a></b><span class="st ' + o.status + '">' + ST[o.status] + '</span></div>' +
-            '<div class="muted">' + dt(o.created) + ' · Sana: <b>' + o.date + '</b> ' + esc(o.time) + (o.preorder ? ' · OLDINDAN' : '') + ' · ' + DN[o.district] + ', ' + esc(o.address) + '</div>' +
+            '<div class="muted">' + dt(o.created) + ' · Sana: <b>' + o.date + '</b> ' + esc(o.time) + (o.preorder ? ' · OLDINDAN' : '') + ' · ' + DN[o.district] + ', ' + (o.gift && o.gift.pick && !o.gift.picked ? '<b>⏳ manzilni sovgʻa oluvchi kiritadi</b>' : esc(o.address)) + (o.geo ? ' · <a target="_blank" rel="noopener" href="https://maps.google.com/?q=' + o.geo.lat + ',' + o.geo.lng + '">🗺 Xarita</a>' : '') + '</div>' +
+            (o.photoOk ? '<div>' + (o.photoOk.ok ? '👍 Mijozga surat yoqdi' : '✏️ Mijoz izohi: «' + esc(o.photoOk.text) + '»') + '</div>' : '') +
             (o.gift ? '<div>🎁 Sovgʻa: <b>' + esc(o.gift.to) + '</b> ' + esc(o.gift.phone) + (o.gift.secret ? ' (kimdanligi sir)' : '') + (o.gift.opened ? ' · ochildi ✓' + (o.gift.thanks ? ' «' + esc(o.gift.thanks) + '»' : '') : '') + '</div>' : '') +
             '<ul class="lines">' + o.lines.map(function (l) { return '<li>' + esc(lineText(l)) + ' × ' + l.qty + ' = ' + som(l.sum) + '</li>'; }).join('') + '</ul>' +
             (o.bonus && o.bonus.length ? '<div style="background:#eef7e8;border-radius:8px;padding:6px 8px;margin:4px 0">🍀 <b>Qoʻshib bering (omad sovgʻasi):</b> ' + esc(o.bonus.join(', ')) + '</div>' : '') +
@@ -159,7 +169,7 @@
             '<div class="muted">Mahsulotlar ' + som(o.items) + (o.discount ? ' · chegirma −' + som(o.discount) + ' (' + esc(o.promo) + ')' : '') + (o.extras ? ' · qoʻshimcha ' + som(o.extras) : '') + ' · yetkazish ' + som(o.delivery) + (o.wallet ? ' · hamyondan −' + som(o.wallet) : '') + '</div>' +
             '<div class="ophotos">' + (o.photos || []).map(function (u, i) { return '<span><img src="' + esc(u) + '" alt=""><button type="button" data-act="ophotoDel" data-id="' + o.id + '" data-i="' + i + '" title="Oʻchirish">×</button></span>'; }).join('') +
             '<label class="btn">📸 Tayyor boks surati<input type="file" accept="image/*" hidden data-ophoto="' + o.id + '"></label>' +
-            '<button class="btn" data-act="qr" data-id="' + o.id + '">🏷 QR stiker</button></div>' +
+            '<button class="btn" data-act="qr" data-id="' + o.id + '">🏷 QR stiker</button><button class="btn" data-act="labels" data-id="' + o.id + '">🖨 Etiketkalar</button></div>' +
             '<div class="row"><b>Toʻlanadi: ' + som(o.toPay) + ' (' + (o.pay === 'card' ? 'karta' : 'naqd') + ')</b><div style="display:flex;gap:6px;flex-wrap:wrap">' + next.map(function (n) { return '<button class="btn' + (n[0] === 'cancelled' ? ' red' : ' pri') + '" data-act="status" data-id="' + o.id + '" data-s="' + n[0] + '">' + n[1] + '</button>'; }).join('') + '</div></div></div>';
         }).join('') || '<p class="muted">Buyurtma yoʻq</p>');
     },
@@ -221,6 +231,31 @@
           '<div class="muted">' + dt(l.at) + ' · ' + (l.qty || '?') + ' ta · budjet: ' + esc(l.budget) + ' · sana: ' + esc(l.date) + '</div>' + (l.comment ? '<p>' + esc(l.comment) + '</p>' : '') +
           (l.logo ? '<img src="' + esc(l.logo) + '" style="max-width:160px;max-height:90px;background:#fff;padding:6px;border-radius:8px">' : '') + (l.status !== 'done' ? '<div><button class="btn pri" data-act="lead" data-id="' + l.id + '">Bajarildi</button></div>' : '') + '</div>';
       }).join('') || '<p class="muted">Soʻrov yoʻq</p>');
+    },
+    ombor: function () {
+      return '<div class="row"><h2>Ombor — xomashyo</h2><button class="btn pri" data-act="matEdit" data-id="">+ Xomashyo</button></div><p class="muted">Buyurtmani «Qabul qilish» bosilganda xomashyo «Tarkib»dagi retsept boʻyicha oʻzi kamayadi, bekor qilinsa qaytadi. Chegaraga yetsa, Telegramga xabar keladi.</p><div id="mform"></div>' +
+        (ST2.mats.length ? '<div class="card" style="overflow:auto"><table><tr><th>Nomi</th><th class="n">Qoldiq</th><th class="n">Chegara</th><th class="n">Narx</th><th class="n">Kutilmoqda</th><th></th></tr>' + ST2.mats.map(function (m) {
+          var low = m.min > 0 && m.stock <= m.min, nd = ST2.need[m.id] || 0;
+          return '<tr' + (low || nd > m.stock ? ' style="background:#fde4e4"' : '') + '><td><b>' + esc(m.name) + '</b>' + (low ? ' ⚠️' : '') + '</td><td class="n"><b>' + fmt(m.stock) + '</b> ' + m.unit + '</td><td class="n">' + fmt(m.min) + '</td><td class="n">' + (m.price ? fmt(m.price) + ' / ' + (m.unit === 'g' ? 'kg' : m.unit === 'ml' ? 'l' : 'dona') : '—') + '</td><td class="n">' + (nd ? fmt(nd) : '') + '</td><td class="n"><button class="btn" data-act="matAdd" data-id="' + m.id + '">± Kirim</button> <button class="btn" data-act="matEdit" data-id="' + m.id + '">✎</button> <button class="btn red" data-act="matDel" data-id="' + m.id + '">×</button></td></tr>';
+        }).join('') + '</table></div>' : '<div class="card"><p>Hali xomashyo yoʻq. Odatiy roʻyxatni qoʻshib, keyin qoldiq va narxlarni oʻzingiz kiritishingiz mumkin.</p><button class="btn pri" data-act="matSeed">Odatiy roʻyxatni qoʻshish</button></div>');
+    },
+    retsept: function () {
+      return '<h2>Tarkib va retseptlar</h2><p class="muted">Bitta dona uchun nima va qancha ketishini yozing. Shundan saytdagi tarkib, kaloriya, tannarx, ombor va etiketka oʻzi hisoblanadi.</p><div id="rform"></div>' +
+        ST2.keys.map(function (k) {
+          var r = ST2.recipes[k.key], p = k.key.indexOf('p:') === 0 && D.products.find(function (x) { return x.id === k.key.slice(2); });
+          return '<div class="card row"><div><b>' + esc(k.name) + '</b><div class="muted">' + (r ? r.map(function (x) { var m = ST2.mats.find(function (y) { return y.id === x.m; }) || {}; return esc(m.name) + ' ' + x.q + ' ' + m.unit; }).join(', ') : '⚠️ retsept yoʻq') + '</div></div><div style="display:flex;gap:6px"><button class="btn' + (r ? '' : ' pri') + '" data-act="rcEdit" data-id="' + esc(k.key) + '">Tahrirlash</button>' + (p ? '<button class="btn" data-act="lab1" data-id="' + p.id + '">🖨</button>' : '') + '</div></div>';
+        }).join('');
+    },
+    reja: function () {
+      var kn = function (k) { return (ST2.keys.find(function (x) { return x.key === k; }) || { name: k }).name; };
+      var lack = ST2.mats.filter(function (m) { return (ST2.need[m.id] || 0) > m.stock; });
+      return '<h2>Ishlab chiqarish rejasi</h2><p class="muted">Yangi va tayyorlanayotgan buyurtmalar boʻyicha: qaysi kuni nima va nechta tayyorlash kerak.</p>' +
+        (lack.length ? '<div class="card" style="border-color:#e57373"><b>⚠️ Xomashyo yetmaydi:</b><ul class="lines">' + lack.map(function (m) { return '<li>' + esc(m.name) + ' — yana ' + fmt(Math.ceil(ST2.need[m.id] - m.stock)) + ' ' + m.unit + ' kerak</li>'; }).join('') + '</ul></div>' : '') +
+        (ST2.days.map(function (d) { var ks = Object.keys(d.items); return '<div class="card"><h3 style="margin:0 0 6px">' + (d.date === D.today ? 'Bugun' : d.date.split('-').reverse().join('.')) + ' <span class="muted">buyurtma: ' + d.orders.map(function (i) { return '#' + i; }).join(', ') + '</span></h3>' + (ks.length ? '<table>' + ks.sort().map(function (k) { return '<tr><td>' + esc(kn(k)) + '</td><td class="n"><b>' + fmt(d.items[k]) + '</b> ta</td></tr>'; }).join('') + '</table>' : '<p class="muted">Hammasi qadoqlangan ✓</p>') + '</div>'; }).join('') || '<p class="muted">Faol buyurtma yoʻq</p>');
+    },
+    foyda: function () {
+      return '<h2>Tannarx va foyda</h2><div class="card" style="overflow:auto"><h3>Oylar boʻyicha</h3><table><tr><th>Oy</th><th class="n">Yetkazilgan</th><th class="n">Sotuv</th><th class="n">Xomashyo</th><th class="n">Qoldi</th></tr>' + (ST2.months.map(function (m) { return '<tr><td>' + m.month + (m.unknown ? ' <span class="muted">(' + m.unknown + ' ta buyurtma hisobda yoʻq: retsept toʻliq emas)</span>' : '') + '</td><td class="n">' + m.n + '</td><td class="n">' + fmt(m.sales) + '</td><td class="n">' + fmt(m.cost) + '</td><td class="n"><b>' + fmt(m.sales - m.cost) + '</b></td></tr>'; }).join('') || '<tr><td colspan="5" class="muted">Yetkazilgan buyurtma yoʻq</td></tr>') + '</table><p class="muted">Faqat xomashyo ayirilgan. Ish haqi, reklama, keshbek va yetkazish xarajati kirmaydi.</p></div>' +
+        '<div class="card" style="overflow:auto"><h3>Mahsulotlar</h3><table><tr><th>Mahsulot</th><th class="n">Narx</th><th class="n">Tannarx</th><th class="n">Qoladi</th><th class="n">%</th></tr>' + D.products.map(function (p) { var c = ST2.costs['p:' + p.id]; return '<tr' + (c != null && c >= p.price ? ' style="background:#fde4e4"' : '') + '><td>' + esc(p.name.uz) + '</td><td class="n">' + fmt(p.price) + '</td>' + (c == null ? '<td class="n muted" colspan="3">retsept yoʻq</td>' : '<td class="n">' + fmt(c) + '</td><td class="n"><b>' + fmt(p.price - c) + '</b></td><td class="n">' + (p.price ? Math.round((p.price - c) / p.price * 100) : 0) + '%</td>') + '</tr>'; }).join('') + '</table></div>';
     },
     luck: function () {
       var L = D.settings.luck || { on: false, prizes: [] }, codes = D.luckCodes || [];
@@ -285,6 +320,12 @@
       else if (f.classList.contains('reply')) await call('admin.chatReply', { id: +f.dataset.c, text: f.t.value });
       else if (f.id === 'setF') await saveSettings(f);
       else if (f.id === 'prodF') await saveProduct(f);
+      else if (f.id === 'matF') { await call('admin.mat', { id: f.dataset.id || undefined, name: f.nm.value, unit: f.unit.value, kind: f.kind.value, stock: f.stock.value.replace(',', '.'), min: f.min.value.replace(',', '.'), price: f.price.value, kcal: f.kcal.value, al: checked(f) }); }
+      else if (f.id === 'rcF') {
+        var its = []; f.querySelectorAll('.rcr').forEach(function (r) { var q = Number(r.querySelector('input').value.replace(',', '.')); if (q > 0) its.push({ m: r.querySelector('select').value, q: q }); });
+        await call('admin.recipe', { key: f.dataset.key, items: its });
+        if (f.iuz) await call('admin.info', { id: f.dataset.key.slice(2), info: { ing: { uz: f.iuz.value, ru: f.iru.value, en: f.ien.value }, kcal: f.kcal.value, weight: f.weight.value, shelf: f.shelf.value, al: checked(f) }, taste: { sweet: f.t_sweet.value, bitter: f.t_bitter.value, sour: f.t_sour.value, crunch: f.t_crunch.value } });
+      }
       else if (f.id === 'lkF') {
         var old = (D.settings.luck || {}).prizes || [], pr = [];
         old.forEach(function (p, i) { var nm = f['ln_' + i].value.trim(); if (!nm) return; pr.push({ id: p.id, kind: f['lk_' + i].value, w: +f['lw_' + i].value, name: nm === p.name.uz ? p.name : { uz: nm } }); });
@@ -319,6 +360,45 @@
     b.deliveryFees = {}; Object.keys(DN).forEach(function (d) { b.deliveryFees[d] = v('df_' + d); });
     b.faq = []; for (var i = 0; f['fq_' + i]; i++) if (f['fq_' + i].value.trim() && f['fa_' + i].value.trim()) b.faq.push({ q: { uz: f['fq_' + i].value }, a: { uz: f['fa_' + i].value } });
     await call('admin.settings', b);
+  }
+  /* ---- stock, recipes, labels ---- */
+  var AL = { milk: 'sut', nuts: 'yongʻoqlar', peanut: 'yeryongʻoq', gluten: 'gluten', egg: 'tuxum', soy: 'soya', honey: 'asal', sesame: 'kunjut' };
+  var SEED = [['Qora shokolad', 'g', [], 'food'], ['Sutli shokolad', 'g', ['milk'], 'food'], ['Oq shokolad', 'g', ['milk'], 'food'], ['Qaymoq', 'ml', ['milk'], 'food'], ['Sariyogʻ', 'g', ['milk'], 'food'], ['Shakar', 'g', [], 'food'], ['Asal', 'g', ['honey'], 'food'], ['Pista', 'g', ['nuts'], 'food'], ['Bodom', 'g', ['nuts'], 'food'], ['Yongʻoq', 'g', ['nuts'], 'food'], ['Malina', 'g', [], 'food'], ['Mayiz', 'g', [], 'food'], ['Gulli choy kubigi', 'dona', [], 'food'], ['Quti', 'dona', [], 'pack'], ['Lenta', 'dona', [], 'pack']];
+  function alBoxes(on) { return '<div style="grid-column:1/-1"><span class="muted">Allergenlar:</span><div style="display:flex;flex-wrap:wrap;gap:10px">' + Object.keys(AL).map(function (k) { return '<label style="flex-direction:row;align-items:center"><input type="checkbox" name="al" value="' + k + '" style="width:18px;min-height:18px"' + ((on || []).indexOf(k) >= 0 ? ' checked' : '') + '>' + AL[k] + '</label>'; }).join('') + '</div></div>'; }
+  function checked(f) { return Array.prototype.slice.call(f.querySelectorAll('[name=al]:checked')).map(function (x) { return x.value; }); }
+  function sel(name, opts, cur) { return '<select name="' + name + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+  function matForm(id) {
+    var m = ST2.mats.find(function (x) { return x.id === id; }) || { name: '', unit: 'g', stock: 0, min: 0, price: 0, kcal: 0, al: [] };
+    var h = document.getElementById('mform');
+    h.innerHTML = '<form class="card" id="matF" data-id="' + (id || '') + '"><div class="g2"><label>Nomi<input name="nm" required value="' + esc(m.name) + '"></label><label>Oʻlchov' + sel('unit', [['g', 'gramm'], ['ml', 'millilitr'], ['dona', 'dona']], m.unit) + '</label><label>Turi' + sel('kind', [['food', 'Yeyiladigan'], ['pack', 'Qadoq (tarkibda chiqmaydi)']], m.kind) + '</label><label>Qoldiq<input name="stock" inputmode="decimal" value="' + m.stock + '"></label><label>Ogohlantirish chegarasi<input name="min" inputmode="decimal" value="' + m.min + '"></label><label>Narx (1 kg / 1 litr / 1 dona, soʻm)<input name="price" type="number" value="' + m.price + '"></label><label>Kaloriya (100 g da, qadoqdan)<input name="kcal" type="number" value="' + m.kcal + '"></label>' + alBoxes(m.al) + '</div><br><button class="btn pri">Saqlash</button> <button type="button" class="btn" data-x>Bekor</button></form>';
+    h.querySelector('[data-x]').onclick = function () { h.innerHTML = ''; }; h.scrollIntoView({ behavior: 'smooth' });
+  }
+  function recipeForm(key) {
+    if (!ST2.mats.length) { toast('Avval «Ombor»da xomashyo qoʻshing', true); return; }
+    var k = ST2.keys.find(function (x) { return x.key === key; }), r = (ST2.recipes[key] || []).concat([{}, {}]), p = key.indexOf('p:') === 0 ? D.products.find(function (x) { return x.id === key.slice(2); }) : null, h = document.getElementById('rform');
+    var mo = ST2.mats.map(function (m) { return [m.id, m.name + ' (' + m.unit + ')']; });
+    var row = function (x) { return '<div class="rcr" style="display:grid;grid-template-columns:1fr 120px;gap:8px;margin-bottom:6px">' + sel('m', mo, x.m) + '<input inputmode="decimal" placeholder="miqdor" value="' + (x.q || '') + '"></div>'; };
+    var i = (p && p.info) || {}, ing = i.ing || {}, ts = p ? MaviLogic.tasteOf(p) : {}, lv = [0, 1, 2, 3, 4, 5].map(function (n) { return [n, n]; });
+    h.innerHTML = '<form class="card" id="rcF" data-key="' + esc(key) + '"><h3>' + esc(k.name) + ' — 1 dona uchun</h3><div id="rcRows">' + r.map(row).join('') + '</div><button type="button" class="btn" data-more>+ qator</button>' +
+      (p ? '<h3>Mijoz koʻradigan maʼlumot</h3><p class="muted">Tarkib va kaloriyani boʻsh qoldirsangiz, retseptdan olinadi. Allergenlar ham retseptdan oʻzi qoʻshiladi.</p><div class="g2"><label>Tarkib (uz)<input name="iuz" value="' + esc(ing.uz) + '"></label><label>Tarkib (ru)<input name="iru" value="' + esc(ing.ru) + '"></label><label>Tarkib (en)<input name="ien" value="' + esc(ing.en) + '"></label><label>Kaloriya, 100 g da<input name="kcal" type="number" value="' + (i.kcal || '') + '"></label><label>Ogʻirligi, g<input name="weight" type="number" value="' + (i.weight || '') + '"></label><label>Saqlash muddati, kun<input name="shelf" type="number" value="' + (i.shelf || '') + '"></label><label>Shirin (0–5)' + sel('t_sweet', lv, ts.sweet) + '</label><label>Achchiq' + sel('t_bitter', lv, ts.bitter) + '</label><label>Nordon' + sel('t_sour', lv, ts.sour) + '</label><label>Qarsildoq' + sel('t_crunch', lv, ts.crunch) + '</label>' + alBoxes(i.al) + '</div>' : '') +
+      '<br><button class="btn pri">Saqlash</button> <button type="button" class="btn" data-x>Bekor</button></form>';
+    h.querySelector('[data-more]').onclick = function () { document.getElementById('rcRows').insertAdjacentHTML('beforeend', row({})); };
+    h.querySelector('[data-x]').onclick = function () { h.innerHTML = ''; }; h.scrollIntoView({ behavior: 'smooth' });
+  }
+  async function labelsPrint(o, pid, n) {
+    var cat = await call('catalog', {}), brand = esc(D.settings.brand || 'Bloom & Cacao'), list = [], day = 864e5, dd = function (ms) { return new Date(ms + 5 * 36e5).toISOString().slice(0, 10).split('-').reverse().join('.'); };
+    var base = (API.mode === 'demo' ? location.href.replace(/admin\.html.*$/, 'index.html') : location.origin + '/'), now = Date.now();
+    var add = function (name, info, k, url) { for (var i = 0; i < Math.min(k, 60); i++) list.push({ name: name, info: info, url: url }); };
+    if (o) o.lines.forEach(function (l) { var p = l.type === 'product' && cat.products.find(function (x) { return x.id === l.id; }); add(p ? p.name.uz : lineText(l), p ? p.info : null, l.qty, base + '#pass-' + o.pass); });
+    else { var p1 = cat.products.find(function (x) { return x.id === pid; }); if (!p1) { toast('Mahsulot saytda yashirin', true); return; } add(p1.name.uz, p1.info, n, base); }
+    if (!list.length) return;
+    var w = document.createElement('div'); w.id = 'printArea';
+    w.innerHTML = '<div class="pa-bar"><b>Etiketkalar — ' + list.length + ' ta (60×40 mm)</b><span><button class="btn pri" data-pa="print">🖨 Chop etish</button> <button class="btn" data-pa="close">Yopish</button></span></div>' + (list.some(function (x) { return !x.info || !x.info.known; }) ? '<p class="pa-hint" style="color:#8e1c1c">⚠️ Baʼzi mahsulotlarning tarkibi kiritilmagan. Avval «Tarkib» boʻlimini toʻldiring.</p>' : '') + '<div class="pa-sheet">' + list.map(function (x) {
+      var q = qrcode(0, 'L'); q.addData(x.url); q.make(); var f = x.info || {};
+      return '<div class="lbl"><div><b class="lb-b">' + brand + '</b><b class="lb-n">' + esc(x.name) + '</b><small>' + (f.known ? 'Tarkibi: ' + esc(f.ing.uz) + (f.al.length ? '. <b>Allergen: ' + f.al.map(function (a) { return AL[a]; }).join(', ') + '</b>' : '') : 'Tarkibi: ____________') + '</small><small>' + (f.weight ? f.weight + ' g · ' : '') + (f.kcal ? f.kcal + ' kkal/100 g · ' : '') + 'Tayyorlangan: ' + dd(now) + (f.shelf ? ' · ' + dd(now + f.shelf * day) + ' gacha' : '') + '</small></div><div class="lb-q">' + q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }) + '</div></div>';
+    }).join('') + '</div>';
+    document.body.appendChild(w);
+    w.addEventListener('click', function (ev) { var b = ev.target.closest('[data-pa]'); if (!b) return; if (b.dataset.pa === 'print') window.print(); else w.remove(); });
   }
   var pendingImg = null;
   function editProduct(id) {

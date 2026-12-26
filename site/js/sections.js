@@ -297,7 +297,7 @@
       '<svg class="gv-box" id="gvb" viewBox="0 0 220 200" role="button" aria-label="' + t('gift_open') + '"><defs><linearGradient id="gvx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b3423"/><stop offset="1" stop-color="#24130b"/></linearGradient><linearGradient id="gvr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9c7128"/><stop offset=".5" stop-color="#fff0bd"/><stop offset="1" stop-color="#9c7128"/></linearGradient></defs>' +
       '<rect x="30" y="90" width="160" height="100" rx="8" fill="url(#gvx)" stroke="#c99a45" stroke-width="2"/><rect x="98" y="90" width="24" height="100" fill="url(#gvr)"/>' +
       '<g class="glid"><rect x="20" y="66" width="180" height="30" rx="6" fill="url(#gvx)" stroke="#c99a45" stroke-width="2"/><rect x="98" y="66" width="24" height="30" fill="url(#gvr)"/><path d="M110 66 C86 36 62 44 70 60 C76 70 100 68 110 66 C120 68 144 70 150 60 C158 44 134 36 110 66Z" fill="url(#gvr)"/></g></svg>' +
-      '<button type="button" class="cta sm drip" id="gvOpen" style="margin-top:10px">' + t('gift_open') + '</button><div id="gvIn"></div></div>', true);
+      '<button type="button" class="cta sm drip" id="gvOpen" style="margin-top:10px">' + t('gift_open') + '</button><div id="gvIn"></div><div id="gvAd"></div></div>', true);
     var open = async function () {
       if ($('#gvb').classList.contains('open')) return;
       $('#gvb').classList.add('open'); $('#gvOpen').remove();
@@ -307,6 +307,7 @@
         (g.voice ? '<p><b>🎙 ' + t('gift_voice') + '</b></p><audio controls autoplay src="' + esc(g.voice) + '" style="width:100%"></audio>' : '') +
         (g.thanks ? '<p class="hint">❤ «' + esc(g.thanks) + '»</p>' : '<form class="stack" id="gvF"><textarea class="ta" name="tx" maxlength="300" placeholder="' + t('gift_thanks_ph') + '"></textarea><button class="order" type="submit">' + t('gift_thanks') + '</button></form>');
       try { await API.call('giftThanks', { code: code }); } catch (e) {}
+      M.giftAddrForm(g, code, $('#gvAd'));
       var f = $('#gvF');
       if (f) f.onsubmit = async function (e) { e.preventDefault(); try { await M.call('giftThanks', { code: code, text: this.tx.value }); f.outerHTML = '<p class="hint">' + t('gift_sent') + '</p>'; FX.burst(innerWidth / 2, innerHeight / 2, 30, true); } catch (er) {} };
     };
@@ -329,6 +330,8 @@
       (p.photos.length ? '<h4>📸 ' + t('pass_photos') + '</h4><div class="ophs big">' + p.photos.map(function (u) { return '<img src="' + esc(u) + '" alt="">'; }).join('') + '</div>' : '') +
       '<h4>🍫 ' + t('pass_inside') + '</h4><ul class="pv-list">' + items + '</ul>' +
       (p.engrave ? '<p>✍ ' + t('pass_engr') + ': <b>' + esc(p.engrave) + '</b></p>' : '') +
+      (p.info || []).filter(function (x) { return x.info.known; }).map(function (x) { return '<h4>' + esc(tl(x.name)) + '</h4>' + M.infoHtml(x.info) + (x.info.shelf ? '<p class="hint">⏳ ' + t('pv_best', new Date(p.made + x.info.shelf * 864e5 + 5 * 36e5).toISOString().slice(0, 10).split('-').reverse().join('.')) + '</p>' : ''); }).join('') +
+      '<div class="acts2">' + p.lines.filter(function (l) { return l.type === 'kit' && M.hasRecipe(l.kit); }).map(function (l) { return '<button type="button" class="ghost" data-rcp-open="' + l.kit + '">' + t('rc_btn') + '</button>'; }).join('') + (p.lines.some(function (l) { return l.type === 'product' && (M.prod(l.id) || {}).cat === 'choy'; }) ? '<button type="button" class="ghost" data-teat>' + t('tt_btn') + '</button>' : '') + '</div>' +
       (p.storage ? '<h4>❄ ' + t('pass_store') + '</h4><p class="pv-store">' + esc(p.storage) + '</p>' : '') +
       '<div class="pv-rate" id="pvRate">' + (p.rated ? '<p class="hint">' + t('pass_rated') + '</p>' :
         '<h4>' + t('pass_rate') + '</h4><div class="pv-stars" id="pvStars">' + stars + '</div><form class="stack" id="pvF" hidden><textarea class="ta" name="tx" maxlength="600" placeholder="' + t('pass_rate_ph') + '"></textarea><button class="order" type="submit">' + t('pass_send') + '</button></form>') + '</div></div>', true);
@@ -353,14 +356,14 @@
     var items = w.items.map(M.prod).filter(Boolean);
     var b = M.modal('<h2 class="serif">' + t('wish_of', esc(w.name)) + '</h2>' + (w.note ? '<p>' + esc(w.note) + '</p>' : '') +
       '<div class="aires" style="justify-content:flex-start">' + items.map(function (p, i) {
-        return '<div class="mini" style="animation-delay:' + i * .1 + 's"><img src="' + esc(p.img) + '" alt=""><b>' + esc(tl(p.name)) + '</b><span>' + som(p.dealPrice) + '</span><button type="button" class="ghost" data-wg="' + p.id + '" style="width:100%;margin-top:8px;font-size:13px">🎁 ' + t('wish_gift') + '</button></div>';
+        return '<div class="mini" style="animation-delay:' + i * .1 + 's"><img src="' + esc(p.img) + '" alt=""><b>' + esc(tl(p.name)) + '</b><span>' + som(p.dealPrice) + '</span>' + ((w.taken || []).indexOf(p.id) >= 0 ? '<small class="hint">' + t('ws_taken') + '</small>' : '<button type="button" class="ghost" data-wg="' + p.id + '" style="width:100%;margin-top:8px;font-size:13px">🎁 ' + t('wish_gift') + '</button>') + '</div>';
       }).join('') + '</div>', true);
-    b.addEventListener('click', function (e) {
+    b.onclick = function (e) {
       var g = e.target.closest('[data-wg]'); if (!g) return;
       M.addLine({ type: 'product', id: g.dataset.wg, qty: 1 });
       S.co = S.co || null; M.closeModal();
-      setTimeout(function () { if (!S.co) M.openCart(); S.co.gift = { on: true, to: w.name, phone: '', secret: false }; S.coStep = 1; M.renderCart(); M.drawer('cartD', true); }, 50);
-    });
+      setTimeout(function () { if (!S.co) M.openCart(); S.co.wish = w.code; S.co.gift = { on: true, to: w.name, phone: '', secret: false }; S.coStep = 1; M.renderCart(); M.drawer('cartD', true); }, 50);
+    };
     M._modalClose = function () { history.replaceState(null, '', location.pathname); };
   };
 })();

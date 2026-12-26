@@ -6,7 +6,7 @@
 
   var DISTRICTS = ['andijon_sh', 'andijon_t', 'asaka', 'baliqchi', 'boz', 'buloqboshi', 'izboskan', 'jalaquduq',
     'xojaobod', 'qorgontepa', 'marhamat', 'oltinkol', 'paxtaobod', 'shahrixon', 'ulugnor', 'xonobod'];
-  var STATUSES = ['new', 'accepted', 'on_way', 'delivered', 'cancelled'];
+  var STATUSES = ['new', 'accepted', 'packed', 'on_way', 'delivered', 'cancelled'];
   var DAY = 24 * 3600 * 1000;
   var WHEEL = [
     { t: 'coins', v: 500, w: 20 }, { t: 'promo', v: 5, w: 20 }, { t: 'coins', v: 1000, w: 15 }, { t: 'promo', v: 10, w: 12 },
@@ -166,6 +166,82 @@
   }
 
   /* ---------- helpers ---------- */
+  var ALLERGENS = ['milk', 'nuts', 'peanut', 'gluten', 'egg', 'soy', 'honey', 'sesame'];
+  // A starting guess of the taste (0-5) from the product's name and section; the shop owner corrects it in admin.
+  function tasteGuess(p) {
+    var t = ((p.name && p.name.uz) || '').toLowerCase() + ' ' + ((p.sub && p.sub.uz) || '').toLowerCase(), c = p.cat;
+    var r = c === 'choy' ? { sweet: 1, bitter: 1, sour: 0, crunch: 0 } : c === 'zefir' ? { sweet: 4, bitter: 0, sour: 1, crunch: 0 } : c === 'brule' ? { sweet: 4, bitter: 1, sour: 0, crunch: 3 } : c === 'lava' ? { sweet: 3, bitter: 2, sour: 0, crunch: 1 } : { sweet: 3, bitter: 2, sour: 0, crunch: 2 };
+    if (/qora shokolad|qahva/.test(t)) { r.bitter = 4; r.sweet = 2; }
+    if (/sutli|sut shokoladi|oq shokolad|karamel|asal/.test(t)) { r.sweet = 4; r.bitter = Math.min(r.bitter, 1); }
+    if (/malina|smorodina|limon|anor|marakuyya|ananas|olcha/.test(t)) r.sour = Math.max(r.sour, 3);
+    if (/bodom|funduk|yong|pista|karamel qobiq/.test(t)) r.crunch = Math.max(r.crunch, 4);
+    return r;
+  }
+  function tasteOf(p) { var g = tasteGuess(p), o = {}; ['sweet', 'bitter', 'sour', 'crunch'].forEach(function (k) { var v = p.taste && p.taste[k]; o[k] = v == null ? g[k] : Math.max(0, Math.min(5, int(v))); }); return o; }
+  function geoOk(g) { var a = g && Number(g.lat), b = g && Number(g.lng); return isFinite(a) && isFinite(b) && g.lat !== null && Math.abs(a) <= 90 && Math.abs(b) <= 180 && (a || b) ? { lat: +a.toFixed(6), lng: +b.toFixed(6) } : null; }
+
+  /* ---------- raw materials, recipes, cost ----------
+     db.mats:    [{id, name, unit: 'g'|'ml'|'dona', stock, min, price (som per 1 kg / 1 l / 1 dona), kcal (per 100 g/ml), al: [allergens]}]
+     db.recipes: { key: [{m: matId, q: quantity}] } where key is one sellable piece: 'p:<product>', 'fl:<flavour>', 'bar:<base>', 'top:<topping>', 'kit:<kit>', 'cup:<filling>', 'pk:<packaging>', 'sh:/l1:/l2:/du:' (bon-bon parts) */
+  function keysOf(db, l) {
+    var out = [], add = function (k, q) { out.push([k, q]); }, s = db.settings, n = l.qty || 1;
+    if (l.type === 'product') add('p:' + l.id, n);
+    else if (l.type === 'box') { l.cells.forEach(function (c) { add('fl:' + c, n); }); add('pk:' + l.pack, n); }
+    else if (l.type === 'bar') { add('bar:' + l.base, n); l.tops.forEach(function (c) { add('top:' + c, n); }); }
+    else if (l.type === 'kit') { add('kit:' + l.kit, n); l.cups.forEach(function (c) { add('cup:' + c, n); }); }
+    else if (l.type === 'bonbon') { add('sh:' + l.shell, n); add('l1:' + l.l1, n); add('l2:' + l.l2, n); if (l.dust !== 'none') add('du:' + l.dust, n); }
+    else if (l.type === 'toy') { var tp = s.toyPacks.find(function (x) { return x.id === l.pack; }); add('toy', (tp ? tp.pieces : 1) * l.guests); }
+    else if (l.type === 'club') add('club', l.months || 1);
+    return out;
+  }
+  function keyList(db) {
+    var s = db.settings, o = [], g = function (pre, list, label) { (list || []).forEach(function (x) { if (x.id !== 'none') o.push({ key: pre + x.id, name: label + x.name.uz }); }); };
+    g('p:', db.products, ''); g('fl:', s.flavors, 'Boksdagi bon-bon: '); g('pk:', s.packaging, 'Boks qadogʻi: '); g('bar:', s.bars, 'Plitka asosi: '); g('top:', s.toppings, 'Plitka ustiga: ');
+    g('kit:', s.kits, 'Tajriba boksi: '); g('cup:', s.cupItems, 'Idishcha: ');
+    g('sh:', s.bonbon.shells, 'Konstruktor — qobiq: '); g('l1:', s.bonbon.l1, 'Konstruktor — 1-qatlam: '); g('l2:', s.bonbon.l2, 'Konstruktor — 2-qatlam: '); g('du:', s.bonbon.dust, 'Konstruktor — ustiga: ');
+    o.push({ key: 'toy', name: 'Toʻy: 1 ta bon-bon' }, { key: 'club', name: 'Club: 1 oylik boks' });
+    return o;
+  }
+  function matById(db, id) { return db.mats.find(function (m) { return m.id === id; }); }
+  function matCost(m, q) { return m.price * q / (m.unit === 'dona' ? 1 : 1000); }
+  function needs(db, lines) {   // -> { mats: {id: qty}, cost, missing: [keys without a recipe] }
+    var r = { mats: {}, cost: 0, missing: [] };
+    lines.forEach(function (l) { keysOf(db, l).forEach(function (kq) {
+      var rc = db.recipes[kq[0]];
+      if (!rc || !rc.length) { if (r.missing.indexOf(kq[0]) < 0) r.missing.push(kq[0]); return; }
+      rc.forEach(function (x) { var m = matById(db, x.m); if (!m) return; var q = x.q * kq[1]; r.mats[m.id] = (r.mats[m.id] || 0) + q; r.cost += matCost(m, q); });
+    }); });
+    r.cost = Math.round(r.cost); return r;
+  }
+  function lowMat(m) { return m.min > 0 && m.stock <= m.min; }
+  function moveMat(db, m, d, ctx) {
+    var was = lowMat(m); m.stock = Math.round((m.stock + d) * 100) / 100;
+    if (!was && lowMat(m) && d < 0) ctx.events.push({ type: 'mat_low', mat: m });
+  }
+  function useMats(db, o, ctx) {
+    if (o.used) return;
+    var n = needs(db, o.lines); o.used = n.mats; o.cost = n.cost; o.costMissing = n.missing;
+    Object.keys(n.mats).forEach(function (id) { var m = matById(db, id); if (m) moveMat(db, m, -n.mats[id], ctx); });
+  }
+  function returnMats(db, o, ctx) {
+    if (!o.used) return;
+    Object.keys(o.used).forEach(function (id) { var m = matById(db, id); if (m) moveMat(db, m, o.used[id], ctx); });
+    o.used = null; o.cost = null; o.costMissing = [];
+  }
+  // what the customer may see about a product: composition from the recipe (or typed by hand), calories, allergens, shelf life
+  function infoOf(db, p) {
+    var i = p.info || {}, rc = db.recipes['p:' + p.id] || [], ms = rc.map(function (x) { return { m: matById(db, x.m), q: x.q }; }).filter(function (x) { return x.m && x.m.kind !== 'pack'; });
+    var out = { ing: i.ing && i.ing.uz ? i.ing : null, weight: int(i.weight), shelf: int(i.shelf), kcal: int(i.kcal), al: (i.al || []).slice() };
+    ms.sort(function (a, b) { return b.q - a.q; });
+    if (!out.ing && ms.length) out.ing = { uz: ms.map(function (x) { return x.m.name; }).join(', '), auto: true };
+    ms.forEach(function (x) { (x.m.al || []).forEach(function (a) { if (out.al.indexOf(a) < 0) out.al.push(a); }); });
+    if (!out.kcal && ms.length && ms.every(function (x) { return x.m.kcal > 0 && x.m.unit !== 'dona'; })) {
+      var g = ms.reduce(function (a, x) { return a + x.q; }, 0), k = ms.reduce(function (a, x) { return a + x.q * x.m.kcal / 100; }, 0);
+      if (g > 0) out.kcal = Math.round(k / g * 100);
+    }
+    out.known = !!out.ing;
+    return out;
+  }
   function tkNow(now) { return new Date((now || Date.now()) + 5 * 3600 * 1000); }
   function tkDay(now) { return tkNow(now).toISOString().slice(0, 10); }
   function msToMidnight(now) { var t = tkNow(now); var m = new Date(t); m.setUTCHours(24, 0, 0, 0); return m - t; }
@@ -386,10 +462,11 @@
     var q = quote(db, payload, user, ctx);
     if (!q.district) throw err('need_district');
     var address = str(payload.address, 200);
-    if (!address) throw err('need_address');
+    var pick = !!(payload.gift && payload.gift.on && payload.gift.pick);
+    if (!address && !pick) throw err('need_address');
     var gift = null;
     if (payload.gift && payload.gift.on) {
-      gift = { to: str(payload.gift.to, 60), phone: str(payload.gift.phone, 20), secret: !!payload.gift.secret, code: code('G'), opened: 0, thanks: '' };
+      gift = { to: str(payload.gift.to, 60), phone: str(payload.gift.phone, 20), secret: !!payload.gift.secret, code: code('G') + (pick ? code('', ctx.rnd) : ''), opened: 0, thanks: '', pick: pick, picked: 0 };
       if (!gift.to) throw err('need_gift_to');
     }
     if (q.isToday) q.lines.forEach(function (l) {
@@ -400,7 +477,7 @@
       if (pr) pr.used++;
     }
     var o = {
-      id: ++db.seq.order, user: user ? user.id : null, name: name, phone: phone, district: q.district, address: address, date: date,
+      id: ++db.seq.order, user: user ? user.id : null, name: name, phone: phone, district: q.district, address: pick ? '' : address, geo: pick ? null : geoOk(payload.geo), date: date,
       time: str(payload.time, 20), comment: str(payload.comment, 300), pay: ['cash', 'card'].indexOf(payload.pay) >= 0 ? payload.pay : 'cash',
       lines: q.lines, items: q.items, extras: q.extras, engrave: q.engrave, flower: str(payload.flower, 40), discount: q.discount, promo: q.promo,
       delivery: q.delivery, total: q.total, wallet: q.wallet, toPay: q.toPay, cashback: q.cashback,
@@ -415,6 +492,8 @@
       var lk = (user.luck || []).filter(function (x) { return !x.order; });
       if (lk.length) { o.bonus = lk.map(function (x) { return luckName(db, x.prize); }); lk.forEach(function (x) { x.order = o.id; }); }
     }
+    var wl = payload.wish && db.wishlists.find(function (x) { return x.code === str(payload.wish, 20).toLowerCase(); });
+    if (wl) { wl.taken = wl.taken || {}; o.lines.forEach(function (l) { if (l.type === 'product' && wl.items.indexOf(l.id) >= 0) wl.taken[l.id] = o.id; }); }
     db.orders.push(o);
     ctx.events.push({ type: 'order_new', order: o, user: user || null });
     return o;
@@ -427,7 +506,11 @@
     if (o.status === status) return o;
     if (o.status === 'delivered' || o.status === 'cancelled') throw err('final');
     var u = o.user ? findUser(db, o.user) : null;
+    if (status === 'on_way' && o.gift && o.gift.pick && !o.gift.picked) throw err('wait_address');
+    if (status !== 'new' && status !== 'cancelled') useMats(db, o, ctx);
     if (status === 'cancelled') {
+      returnMats(db, o, ctx);
+      db.wishlists.forEach(function (w) { Object.keys(w.taken || {}).forEach(function (k) { if (w.taken[k] === o.id) delete w.taken[k]; }); });
       if (u && o.wallet > 0) tx(db, u, o.wallet, 'refund', '#' + o.id, ctx.now);
       if (!o.preorder && o.date === db.stockDay) o.lines.forEach(function (l) {
         if (l.type === 'product') { var p = db.products.find(function (x) { return x.id === l.id; }); if (p) p.left += l.qty; }
@@ -475,7 +558,7 @@
     return {
       products: db.products.filter(function (p) { return p.active; }).map(function (p) {
         var o = Object.assign({}, p); o.deal = p.id === did; o.dealPrice = unitPrice(db, p, now);
-        o.locked = !!(p.dropAt && p.dropAt > now); return o;
+        o.locked = !!(p.dropAt && p.dropAt > now); o.taste = tasteOf(p); o.info = infoOf(db, p); return o;
       }),
       settings: {
         brand: s.brand || 'Bloom & Cacao', kits: s.kits || [], cupItems: s.cupItems || [], bonbon: s.bonbon, luckOn: !!(s.luck && s.luck.on),
@@ -530,13 +613,17 @@
     return {
       user: publicUser(db, u, now),
       orders: db.orders.filter(function (o) { return o.user === u.id; }).slice(-30).reverse().map(function (o) {
-        var c = Object.assign({}, o); c.card = { text: o.card.text, design: o.card.design, voice: !!o.card.voice }; return c;
+        var c = Object.assign({}, o); c.card = { text: o.card.text, design: o.card.design, voice: !!o.card.voice };
+        delete c.used; delete c.cost; delete c.costMissing;
+        // the recipient chose the address themselves: the sender only sees that it was chosen
+        if (o.gift && o.gift.pick) { c.address = ''; c.geo = null; c.gift = Object.assign({}, o.gift, { phone: '' }); }
+        return c;
       }),
       txs: db.txs.filter(function (t) { return t.user === u.id; }).slice(-50).reverse(),
       topups: db.topups.filter(function (t) { return t.user === u.id; }).slice(-10).reverse(),
       promos: db.promos.filter(function (p) { return p.user === u.id && (!p.maxUses || p.used < p.maxUses) && (!p.until || p.until > now); }),
       badges: badges(db, u),
-      wish: db.wishlists.find(function (w) { return w.user === u.id; }) || null,
+      wish: (function (w) { return w ? { code: w.code, items: w.items, note: w.note || '' } : null; })(db.wishlists.find(function (w) { return w.user === u.id; })),
       notify: db.notify.filter(function (n) { return n.user === u.id; }).map(function (n) { return n.product; }),
       luck: luckInfo(db, u)
     };
@@ -684,7 +771,7 @@
     profile: function (db, b, ctx) {
       var u = needUser(ctx);
       if (b.birthday != null) { if (b.birthday && !mdOk(b.birthday)) throw err('bad_date'); u.birthday = b.birthday; }
-      if (b.dates) u.dates = b.dates.filter(function (d) { return d && str(d.name, 40) && mdOk(d.md); }).slice(0, 12).map(function (d) { return { name: str(d.name, 40), md: d.md }; });
+      if (b.dates) u.dates = b.dates.filter(function (d) { return d && str(d.name, 40) && mdOk(d.md); }).slice(0, 30).map(function (d) { return { name: str(d.name, 40), md: d.md, kind: ['bday', 'wedding', 'other'].indexOf(d.kind) >= 0 ? d.kind : 'bday', before: [1, 3, 7].indexOf(int(d.before)) >= 0 ? int(d.before) : 3 }; });
       if (b.fav) u.fav = b.fav.filter(function (id) { return db.products.some(function (p) { return p.id === id; }); }).slice(0, 50);
       if (b.phone != null) u.phone = str(b.phone, 20);
       return publicUser(db, u, ctx.now);
@@ -694,18 +781,45 @@
       var items = (b.items || []).filter(function (id) { return db.products.some(function (p) { return p.id === id; }); }).slice(0, 20);
       if (!w) { w = { code: code('W').toLowerCase(), user: u.id }; db.wishlists.push(w); }
       w.items = items; w.name = u.name; w.note = str(b.note, 140); w.at = ctx.now;
-      return w;
+      return { code: w.code, items: w.items, note: w.note };
     },
     wishView: function (db, b, ctx) {
       var w = db.wishlists.find(function (x) { return x.code === str(b.code, 20).toLowerCase(); });
       if (!w) throw err('not_found');
-      return { name: w.name, note: w.note, items: w.items };
+      return { name: w.name, note: w.note, items: w.items, taken: Object.keys(w.taken || {}), code: w.code };
     },
     giftView: function (db, b, ctx) {
-      var c = str(b.code, 12).toUpperCase(), o = db.orders.find(function (x) { return x.gift && x.gift.code === c; });
+      var c = str(b.code, 20).toUpperCase(), o = db.orders.find(function (x) { return x.gift && x.gift.code === c; });
       if (!o) throw err('not_found');
       return { to: o.gift.to, from: o.gift.secret ? null : o.name, text: o.card.text, design: o.card.design, voice: o.card.voice || '',
-        opened: o.gift.opened, thanks: o.gift.thanks, lines: o.lines.map(function (l) { return { type: l.type, id: l.id, name: l.name, size: l.size, qty: l.qty }; }) };
+        opened: o.gift.opened, thanks: o.gift.thanks, pick: !!o.gift.pick, picked: !!o.gift.picked, status: o.status, district: o.district, date: o.date, time: o.time, lines: o.lines.map(function (l) { return { type: l.type, id: l.id, name: l.name, size: l.size, qty: l.qty }; }) };
+    },
+    // the recipient of a gift fills in the exact address and time (the district, and so the price, was set by the sender)
+    giftAddr: function (db, b, ctx) {
+      var c = str(b.code, 20).toUpperCase(), o = db.orders.find(function (x) { return x.gift && x.gift.code === c; });
+      if (!o || !o.gift.pick) throw err('not_found');
+      if (['on_way', 'delivered', 'cancelled'].indexOf(o.status) >= 0) throw err('too_late');
+      var address = str(b.address, 200), phone = str(b.phone, 20).replace(/[^\d+]/g, '');
+      if (!address) throw err('need_address');
+      if (phone.replace(/\D/g, '').length < 9) throw err('need_phone');
+      o.address = address; o.geo = geoOk(b.geo); o.time = str(b.time, 20); o.gift.phone = phone; o.gift.picked = ctx.now;
+      ctx.events.push({ type: 'gift_addr', order: o, user: o.user ? findUser(db, o.user) : null });
+      return { ok: true };
+    },
+    // live order page: anyone with the secret link (no address, phone or prices here)
+    trackView: function (db, b, ctx) {
+      var c = str(b.code, 16).toUpperCase(), o = c && db.orders.find(function (x) { return x.pass === c; });
+      if (!o) throw err('not_found');
+      return { id: o.id, status: o.status, history: o.history, date: o.date, time: o.time, photos: o.photos || [], photoOk: o.photoOk || null, pass: o.pass, wait: !!(o.gift && o.gift.pick && !o.gift.picked),
+        lines: o.lines.map(function (l) { var x = Object.assign({}, l); delete x.sum; delete x.price; return x; }) };
+    },
+    trackOk: function (db, b, ctx) {
+      var c = str(b.code, 16).toUpperCase(), o = c && db.orders.find(function (x) { return x.pass === c; });
+      if (!o || !(o.photos || []).length) throw err('not_found');
+      if (['on_way', 'delivered', 'cancelled'].indexOf(o.status) >= 0) throw err('too_late');
+      o.photoOk = { ok: !!b.ok, text: str(b.text, 300), at: ctx.now };
+      ctx.events.push({ type: 'photo_ok', order: o });
+      return o.photoOk;
     },
     passport: function (db, b, ctx) {
       var o = db.orders.find(function (x) { return x.pass && x.pass === str(b.code, 16).toUpperCase(); });
@@ -713,6 +827,7 @@
       var made = (o.history || []).filter(function (h) { return h.s === 'accepted'; })[0];
       return { id: o.id, brand: db.settings.brand, maker: db.settings.maker, storage: db.settings.storage, made: made ? made.at : o.created, date: o.date,
         lines: o.lines.map(function (l) { var c = Object.assign({}, l); delete c.sum; delete c.price; return c; }),
+        info: o.lines.filter(function (l) { return l.type === 'product'; }).map(function (l) { var p = db.products.find(function (x) { return x.id === l.id; }); return p ? { id: p.id, name: p.name, info: infoOf(db, p) } : null; }).filter(Boolean),
         photos: o.photos || [], engrave: o.engrave || '', rated: !!o.reviewed, first: String(o.name || '').split(' ')[0] };
     },
     passportRate: function (db, b, ctx) {
@@ -726,7 +841,7 @@
       return { id: r.id };
     },
     giftThanks: function (db, b, ctx) {
-      var c = str(b.code, 12).toUpperCase(), o = db.orders.find(function (x) { return x.gift && x.gift.code === c; });
+      var c = str(b.code, 20).toUpperCase(), o = db.orders.find(function (x) { return x.gift && x.gift.code === c; });
       if (!o) throw err('not_found');
       if (!o.gift.opened) o.gift.opened = ctx.now;
       if (b.text) o.gift.thanks = str(b.text, 300);
@@ -791,6 +906,49 @@
         chats: db.chats.slice().sort(function (a, b2) { return (b2.at || 0) - (a.at || 0); }).slice(0, 100),
         classes: db.classes, bookings: db.bookings.slice(-300).reverse(), today: tkDay(ctx.now), dealId: dealId(db, ctx.now),
         holiday: nextHoliday(db, ctx.now), luckCodes: (db.luckCodes || []).slice(-400).reverse() };
+    },
+    'admin.stock': function (db, b, ctx) {   // everything for the Ombor / Reja / Foyda tabs
+      needAdmin(ctx);
+      var today = tkDay(ctx.now), act = db.orders.filter(function (o) { return ['new', 'accepted', 'packed'].indexOf(o.status) >= 0; }), days = {};
+      act.forEach(function (o) {
+        var d = o.date < today ? today : o.date; (days[d] = days[d] || { date: d, orders: [], items: {} }).orders.push(o.id);
+        if (o.status !== 'packed') o.lines.forEach(function (l) { keysOf(db, l).forEach(function (k) { days[d].items[k[0]] = (days[d].items[k[0]] || 0) + k[1]; }); });
+      });
+      // new orders have not taken their materials from the stock yet
+      var need = needs(db, [].concat.apply([], act.filter(function (o) { return !o.used; }).map(function (o) { return o.lines; })));
+      var per = {}; keyList(db).forEach(function (k) { var r = db.recipes[k.key]; if (r && r.length) per[k.key] = Math.round(r.reduce(function (a, x) { var m = matById(db, x.m); return a + (m ? matCost(m, x.q) : 0); }, 0)); });
+      var mon = {}; db.orders.forEach(function (o) {
+        if (o.status !== 'delivered') return; var k = tkDay((o.history[o.history.length - 1] || {}).at || o.created).slice(0, 7);
+        var m = mon[k] = mon[k] || { month: k, n: 0, sales: 0, cost: 0, unknown: 0 }; m.n++;
+        if (o.cost == null || (o.costMissing || []).length) { m.unknown++; return; }
+        m.sales += o.items + (o.extras || 0) - o.discount; m.cost += o.cost;
+      });
+      return { mats: db.mats, recipes: db.recipes, keys: keyList(db), costs: per, need: need.mats, allergens: ALLERGENS,
+        days: Object.keys(days).sort().map(function (k) { return days[k]; }), months: Object.keys(mon).sort().reverse().slice(0, 12).map(function (k) { return mon[k]; }) };
+    },
+    'admin.mat': function (db, b, ctx) {
+      needAdmin(ctx); var ex = b.id && matById(db, b.id), num = function (x) { x = Number(x); return isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : 0; };
+      if (b.del) { if (!ex) throw err('not_found'); db.mats = db.mats.filter(function (m) { return m !== ex; }); Object.keys(db.recipes).forEach(function (k) { db.recipes[k] = db.recipes[k].filter(function (x) { return x.m !== ex.id; }); }); return { ok: true }; }
+      if (b.add != null) { if (!ex) throw err('not_found'); moveMat(db, ex, Number(b.add) || 0, ctx); return ex; }
+      var m = { name: str(b.name, 60), unit: ['g', 'ml', 'dona'].indexOf(b.unit) >= 0 ? b.unit : 'g', min: num(b.min), price: num(b.price), kcal: num(b.kcal), kind: b.kind === 'pack' ? 'pack' : 'food',
+        al: (b.al || []).filter(function (a) { return ALLERGENS.indexOf(a) >= 0; }) };
+      if (!m.name) throw err('need_fields');
+      if (b.stock != null && b.stock !== '') m.stock = Number(b.stock) || 0; else if (!ex) m.stock = 0;
+      if (ex) return Object.assign(ex, m);
+      m.id = 'm' + (++db.seq.mat); db.mats.push(m); return m;
+    },
+    'admin.recipe': function (db, b, ctx) {
+      needAdmin(ctx); if (!keyList(db).some(function (k) { return k.key === b.key; })) throw err('not_found');
+      var list = (b.items || []).filter(function (x) { return x && matById(db, x.m) && Number(x.q) > 0; }).slice(0, 40).map(function (x) { return { m: x.m, q: Math.round(Number(x.q) * 100) / 100 }; });
+      if (list.length) db.recipes[b.key] = list; else delete db.recipes[b.key];
+      return { ok: true };
+    },
+    'admin.info': function (db, b, ctx) {   // composition / taste card of a product
+      needAdmin(ctx); var p = db.products.find(function (x) { return x.id === b.id; }); if (!p) throw err('no_product');
+      var i = b.info || {}, lv = function (x) { return x === '' || x == null ? null : Math.max(0, Math.min(5, int(x))); };
+      p.info = { ing: L3(i.ing, 400), kcal: Math.max(0, int(i.kcal)), weight: Math.max(0, int(i.weight)), shelf: Math.max(0, Math.min(730, int(i.shelf))), al: (i.al || []).filter(function (a) { return ALLERGENS.indexOf(a) >= 0; }) };
+      p.taste = {}; ['sweet', 'bitter', 'sour', 'crunch'].forEach(function (k) { p.taste[k] = lv((b.taste || {})[k]); });
+      return p;
     },
     'admin.luckGen': function (db, b, ctx) { needAdmin(ctx); return luckGen(db, Math.max(1, Math.min(60, int(b.n) || 6)), ctx.rnd); },
     'admin.luckPrizes': function (db, b, ctx) {
@@ -918,6 +1076,7 @@
     db.products = db.products.filter(function (p) { return !(['p2', 'p3', 'p4'].indexOf(p.id) >= 0 && p.img === 'img/' + p.id + '.jpg'); });
     (db.orders || []).forEach(function (o) { if (!o.pass) o.pass = code('') + code(''); if (!o.photos) o.photos = []; });
     if (!db.luckCodes) db.luckCodes = [];
+    if (!db.mats) db.mats = []; if (!db.recipes) db.recipes = {}; if (!db.seq.mat) db.seq.mat = 0;
     if ((db.mig || 0) < 6) {
       if (!db.settings.instagram) db.settings.instagram = 'bloomcacao.uz';
       if (!db.settings.phone) db.settings.phone = '+998 77 422 47 47';
@@ -938,7 +1097,7 @@
     });
   }
   function handle(db, route, body, ctx) {
-    if ((db.mig || 0) < 7) { migrate(db); db.mig = 7; }
+    if ((db.mig || 0) < 8) { migrate(db); db.mig = 8; }
     ctx.now = ctx.now || Date.now();
     ctx.rnd = ctx.rnd || Math.random;
     ctx.events = ctx.events || [];
@@ -949,6 +1108,6 @@
 
   var api = { DISTRICTS: DISTRICTS, STATUSES: STATUSES, WHEEL: WHEEL, seed: seed, handle: handle, upsertUser: upsertUser, findUser: findUser,
     postData: postData, postText: postText, tkDay: tkDay, msToMidnight: msToMidnight, addDays: addDays, nextHoliday: nextHoliday, publicUser: publicUser, level: level,
-    boxPrice: boxPrice, barPrice: barPrice, toyPrice: toyPrice, clubPrice: clubPrice, routes: Object.keys(R) };
+    boxPrice: boxPrice, barPrice: barPrice, toyPrice: toyPrice, clubPrice: clubPrice, tasteOf: tasteOf, routes: Object.keys(R) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MaviLogic = api;
 })(typeof window !== 'undefined' ? window : this);

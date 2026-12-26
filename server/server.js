@@ -111,8 +111,8 @@ async function tg(method, body) {
 }
 const h = (s) => String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const fmt = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-const ST = { new: '🆕 Yangi', accepted: '♨️ Tayyorlanmoqda', on_way: '🚚 Yoʻlda', delivered: '✅ Yetkazildi', cancelled: '✖️ Bekor qilindi' };
-const NEXT = { new: [['accepted', '✅ Qabul qilish'], ['cancelled', '✖️ Bekor']], accepted: [['on_way', '🚚 Yoʻlga chiqdi'], ['cancelled', '✖️ Bekor']], on_way: [['delivered', '🎁 Yetkazildi'], ['cancelled', '✖️ Bekor']] };
+const ST = { new: '🆕 Yangi', accepted: '♨️ Tayyorlanmoqda', packed: '🎀 Qadoqlandi', on_way: '🚚 Yoʻlda', delivered: '✅ Yetkazildi', cancelled: '✖️ Bekor qilindi' };
+const NEXT = { new: [['accepted', '✅ Qabul qilish'], ['cancelled', '✖️ Bekor']], accepted: [['packed', '🎀 Qadoqlandi'], ['on_way', '🚚 Yoʻlga chiqdi'], ['cancelled', '✖️ Bekor']], packed: [['on_way', '🚚 Yoʻlga chiqdi'], ['cancelled', '✖️ Bekor']], on_way: [['delivered', '🎁 Yetkazildi'], ['cancelled', '✖️ Bekor']] };
 function nm(list, id) { const x = (list || []).find((y) => y.id === id); return x ? (x.name ? x.name.uz : id) : id; }
 function lineText(l) {
   const s = db.settings;
@@ -127,7 +127,7 @@ function lineText(l) {
 function orderText(o) {
   const site = PUBLIC_URL || '';
   return '<b>Buyurtma #' + o.id + '</b> — ' + ST[o.status] + '\n' +
-    '👤 ' + h(o.name) + ' · ' + h(o.phone) + '\n📍 ' + h(DN[o.district] || o.district) + ', ' + h(o.address) + '\n📅 ' + o.date + ' ' + h(o.time) + (o.preorder ? ' (oldindan)' : '') + '\n' +
+    '👤 ' + h(o.name) + ' · ' + h(o.phone) + '\n📍 ' + h(DN[o.district] || o.district) + ', ' + (o.gift && o.gift.pick && !o.gift.picked ? '⏳ manzilni sovgʻa oluvchi kiritadi' : h(o.address)) + (o.geo ? '\n🗺 https://maps.google.com/?q=' + o.geo.lat + ',' + o.geo.lng : '') + '\n📅 ' + o.date + ' ' + h(o.time) + (o.preorder ? ' (oldindan)' : '') + '\n' +
     (o.gift ? '🎁 Sovgʻa: ' + h(o.gift.to) + ' ' + h(o.gift.phone) + (o.gift.secret ? ' (sir)' : '') + '\n' : '') +
     o.lines.map((l) => '• ' + h(lineText(l)) + ' × ' + l.qty + ' = ' + fmt(l.sum)).join('\n') + '\n' +
     (o.bonus && o.bonus.length ? '🍀 Qoʻshib bering (omad sovgʻasi): ' + h(o.bonus.join(', ')) + '\n' : '') +
@@ -149,15 +149,18 @@ function statusButtons(o) { return kb([(NEXT[o.status] || []).map(([s, t]) => ({
 
 function onEvents(events) {
   for (const e of events) {
-    if (e.type === 'order_new') { toAdmins(orderText(e.order), statusButtons(e.order)); toUser(e.user, '🍫 Rahmat! Buyurtmangiz <b>#' + e.order.id + '</b> qabul qilindi. Tez orada bogʻlanamiz.'); }
+    if (e.type === 'order_new') { toAdmins(orderText(e.order), statusButtons(e.order)); toUser(e.user, '🍫 Rahmat! Buyurtmangiz <b>#' + e.order.id + '</b> qabul qilindi. Tez orada bogʻlanamiz.' + (PUBLIC_URL ? '\n📍 Jonli kuzatish: ' + PUBLIC_URL + '/#track-' + e.order.pass : '')); }
     else if (e.type === 'order_status') toUser(e.user, 'Buyurtma <b>#' + e.order.id + '</b>: ' + ST[e.order.status] + (e.order.status === 'delivered' && e.order.cashback ? '\n✨ Hamyoningizga +' + fmt(e.order.cashback) + ' soʻm keshbek!' : ''));
+    else if (e.type === 'gift_addr') { toAdmins('📍 Sovgʻa oluvchi manzilni kiritdi:\n' + orderText(e.order), statusButtons(e.order)); toUser(e.user, '📍 ' + h(e.order.gift.to) + ' sovgʻa uchun manzilini tanladi. Buyurtma <b>#' + e.order.id + '</b>'); }
+    else if (e.type === 'photo_ok') toAdmins((e.order.photoOk.ok ? '👍 Mijozga surat yoqdi' : '✏️ Mijoz suratga izoh qoldirdi') + ' — buyurtma <b>#' + e.order.id + '</b>' + (e.order.photoOk.text ? '\n«' + h(e.order.photoOk.text) + '»' : ''));
+    else if (e.type === 'mat_low') toAdmins('📦 Xomashyo tugayapti: <b>' + h(e.mat.name) + '</b> — qoldi ' + e.mat.stock + ' ' + e.mat.unit + ' (chegara ' + e.mat.min + ')');
     else if (e.type === 'topup_new') toAdmins('💳 Hamyon toʻldirish: <b>' + fmt(e.topup.amount) + ' soʻm</b>\n' + h(e.user.name) + ' ' + h(e.user.phone || '') + '\nPul tushganini tekshiring.', kb([[{ text: '✅ Tasdiqlash', callback_data: 'tu:' + e.topup.id + ':1' }, { text: '✖️ Rad', callback_data: 'tu:' + e.topup.id + ':0' }]]));
     else if (e.type === 'topup_done') toUser(e.user, e.topup.status === 'done' ? '💰 Hamyoningiz +' + fmt(e.topup.amount) + ' soʻmga toʻldirildi!' : 'Toʻldirish soʻrovi tasdiqlanmadi. Savollar boʻlsa, yozing.');
     else if (e.type === 'order_photo') {
       const to = e.user && e.user.tgId, url = String(e.url || '');
       if (to && /^\//.test(url) && PUBLIC_URL) tg('sendPhoto', { chat_id: to, photo: PUBLIC_URL + url, parse_mode: 'HTML',
         caption: '📸 <b>Buyurtmangiz #' + e.order.id + ' tayyor!</b>\nOpamiz uni siz uchun qadoqladi 🤍',
-        reply_markup: kb([[{ text: '🏷 Shokolad pasporti', url: PUBLIC_URL + '/#pass-' + e.order.pass }]]) });
+        reply_markup: kb([[{ text: '👍 Koʻrish va javob berish', url: PUBLIC_URL + '/#track-' + e.order.pass }], [{ text: '🏷 Shokolad pasporti', url: PUBLIC_URL + '/#pass-' + e.order.pass }]]) });
     }
     else if (e.type === 'review_new') toAdmins('⭐ Yangi sharh (' + e.review.stars + '/5) — ' + h(e.review.name) + '\n«' + h(e.review.text) + '»', kb([[{ text: '✅ Chiqarish', callback_data: 'rv:' + e.review.id + ':1' }, { text: '🙈 Yashirish', callback_data: 'rv:' + e.review.id + ':0' }]]));
     else if (e.type === 'lead_new') toAdmins('🏢 Korporativ soʻrov: <b>' + h(e.lead.company) + '</b>\n' + h(e.lead.name) + ' ' + h(e.lead.phone) + '\n' + (e.lead.qty || '?') + ' ta, budjet: ' + h(e.lead.budget) + ', sana: ' + h(e.lead.date) + '\n' + h(e.lead.comment) + (e.lead.logo ? '\nLogo: ' + PUBLIC_URL + e.lead.logo : ''));
@@ -223,9 +226,10 @@ function daily() {
   backup();
   if (hour < 9 || db.reminded._day === day) return;
   db.reminded._day = day;
-  const in3 = L.addDays(day, 3).slice(5);
+  const KIND = { bday: 'tugʻilgan kuni', wedding: 'toʻy sanasi', other: 'muhim sanasi' };
   db.users.forEach((u) => (u.dates || []).forEach((d) => {
-    if (d.md === in3) toUser(u, '🔔 3 kundan keyin — <b>' + h(d.name) + '</b>ning tugʻilgan kuni! Chiroyli ' + h(db.settings.brand || 'Bloom & Cacao') + ' sovgʻasini oldindan buyurtma qiling: ' + (PUBLIC_URL || ''));
+    const n = d.before || 3;
+    if (d.md === L.addDays(day, n).slice(5)) toUser(u, '🔔 ' + n + ' kundan keyin — <b>' + h(d.name) + '</b>: ' + (KIND[d.kind] || KIND.bday) + '! Chiroyli ' + h(db.settings.brand || 'Bloom & Cacao') + ' sovgʻasini oldindan buyurtma qiling: ' + (PUBLIC_URL || ''));
   }));
   save();
 }
@@ -562,7 +566,7 @@ function secure(res) {
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), payment=(), microphone=(self)');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(self), payment=(), microphone=(self)');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 }
 
@@ -645,7 +649,8 @@ const server = http.createServer(async (req, res) => {
       if (tok && tok.u) ctx.user = L.findUser(db, tok.u) || null;
       if (tok && tok.a) ctx.admin = true;
       if (route === 'demoLogin') return send(res, 403, { error: 'forbidden' });
-      if (['order', 'chatSend', 'lead', 'book', 'review', 'topup', 'suggest', 'ai', 'giftThanks'].includes(route) && limited(ip, route, route === 'suggest' || route === 'ai' ? 15 : 20)) return send(res, 429, { error: 'slow_down' });
+      if (['order', 'chatSend', 'lead', 'book', 'review', 'topup', 'suggest', 'ai', 'giftThanks', 'giftAddr', 'trackOk'].includes(route) && limited(ip, route, route === 'suggest' || route === 'ai' ? 15 : 20)) return send(res, 429, { error: 'slow_down' });
+      if (['giftView', 'wishView', 'trackView', 'passport'].includes(route) && limited(ip, 'codes', 90)) return send(res, 429, { error: 'slow_down' });
       if (route === 'admin.upload') { if (!ctx.admin) return send(res, 403, { error: 'forbidden' }); return send(res, 200, { data: { url: storeDataUrl(body.dataUrl, 4e6) } }); }
       if (route === 'order' && body.voice) body.voice = storeDataUrl(body.voice, 3e6);
       if (route === 'review' && body.photo) body.photo = storeDataUrl(body.photo, 2e6);
@@ -675,7 +680,7 @@ const server = http.createServer(async (req, res) => {
       let data;
       try { data = L.handle(db, route, body, ctx); }
       catch (e) { return send(res, e.code === 'forbidden' ? 403 : 400, { error: e.code || 'error', extra: e.extra }); }
-      if (!/^(catalog|quote|me|chatGet|wishView|giftView|admin\.data)$/.test(route) || ctx.events.length) save();
+      if (!/^(catalog|quote|me|chatGet|wishView|giftView|trackView|passport|admin\.data|admin\.stock)$/.test(route) || ctx.events.length) save();
       onEvents(ctx.events);
       return send(res, 200, { data });
     }

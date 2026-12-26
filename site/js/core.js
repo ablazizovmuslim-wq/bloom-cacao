@@ -37,7 +37,8 @@
   /* modal */
   M.modal = function (html, wide) {
     var m = M.$('#modal'), b = M.$('#mbox');
-    b.className = 'mbox' + (wide ? ' wide' : '');
+    if (M._modalClose) { var pc = M._modalClose; M._modalClose = null; pc(); }
+    b.onclick = null; b.className = 'mbox' + (wide ? ' wide' : '');
     b.innerHTML = '<button class="x" type="button" aria-label="' + M.t('close') + '" data-close>×</button>' + html;
     m.hidden = false; I.apply(b);
     var f = b.querySelector('input,textarea,button:not([data-close])'); if (f) setTimeout(function () { f.focus(); }, 50);
