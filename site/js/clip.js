@@ -34,7 +34,7 @@ function boot() {
   }
   const io = new IntersectionObserver(async es => {
     const on = es[es.length - 1].isIntersecting;
-    if (on && !film && !busy) { busy = true; try { film = await makeFilm(cv); } catch (e) { console.warn('clip', e); sec.classList.add('nogl'); film = { draw() {}, size() {} }; } }
+    if (on && !film && !busy) { busy = true; try { if (W.INTRO) await W.INTRO.done; film = await makeFilm(cv); } catch (e) { console.warn('clip', e); sec.classList.add('nogl'); film = { draw() {}, size() {} }; } }
     vis = on; if (!vis && snd.on) { snd.stop(); label(); }
     if (vis && !raf && film) { prev = 0; raf = requestAnimationFrame(loop); }
   }, { rootMargin: '120px' }); io.observe(sec);

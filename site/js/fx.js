@@ -13,68 +13,6 @@
   /* mobile: fewer falling particles, no blur filters */
   if (lite) Array.prototype.slice.call(document.querySelectorAll('.menu .fall')).forEach(function (f, i) { if (i % 2) f.remove(); else f.style.filter = 'none'; });
 
-  /* ---- intro: logo draws (CSS), then the name is typed with keyboard clicks ---- */
-  (function intro() {
-    var ld = document.getElementById('loader'); if (!ld) return;
-    var seen = false; try { seen = sessionStorage.getItem('bc_intro') === '1'; sessionStorage.setItem('bc_intro', '1'); } catch (e) {}
-    if (seen) { document.documentElement.classList.add('seen'); ld.remove(); return; }   // only once per visit
-    var name = 'Bloom & Cacao';
-    try { var BR = localStorage.getItem('bc_brand'); if (BR) name = BR.slice(0, 40); } catch (e) {}
-    var ghost = ld.querySelector('.lghost'), out = ld.querySelector('.lt');
-    if (ghost) ghost.textContent = name;
-    function fit() { if (out && ghost) out.style.setProperty('--lw', ghost.getBoundingClientRect().width + 'px'); }
-    fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-
-    /* sound: made in the browser, no files. Browsers allow it only after the visitor has interacted with the site */
-    var mute = false; try { mute = localStorage.getItem('bc_sound') === 'off'; } catch (e) {}
-    var AC = window.AudioContext || window.webkitAudioContext, ac = null, noise = null;
-    if (!mute && !reduce && AC) { try { ac = new AC(); if (ac.state === 'suspended') ac.resume().catch(function () {}); } catch (e) { ac = null; } }
-    function wake() { if (ac && ac.state === 'suspended') ac.resume().catch(function () {}); }
-    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, wake, { once: true, passive: true }); });
-    function live() { return ac && ac.state === 'running'; }
-    function noiseBuf() {
-      if (noise) return noise;
-      noise = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate);
-      var d = noise.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-      return noise;
-    }
-    function key(space) {            // mechanical key: click + soft thock
-      if (!live()) return;
-      var t = ac.currentTime, src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
-      src.buffer = noiseBuf(); bp.type = 'bandpass'; bp.frequency.value = (space ? 1400 : 2600) + Math.random() * 900; bp.Q.value = 1.2;
-      g.gain.setValueAtTime(space ? 0.22 : 0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-      src.connect(bp); bp.connect(g); g.connect(ac.destination); src.start(t);
-      var o = ac.createOscillator(), og = ac.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(space ? 120 : 170 + Math.random() * 30, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.06);
-      og.gain.setValueAtTime(space ? 0.18 : 0.1, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t + 0.08);
-    }
-    function chime() {               // soft golden chime when the logo has appeared
-      if (!live()) return;
-      [880, 1318.5, 1760].forEach(function (f, i) {
-        var t = ac.currentTime + i * 0.09, o = ac.createOscillator(), g = ac.createGain();
-        o.type = 'sine'; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
-        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1.25);
-      });
-    }
-
-    if (reduce) { if (out) out.textContent = name; ld.classList.add('typed'); }
-    else {
-      setTimeout(chime, 1450);
-      var i = 0;
-      setTimeout(function step() {
-        if (!out) return;
-        if (i === 0) { fit(); ld.classList.add('typing'); }
-        var c = name.charAt(i++); out.textContent += c; key(c === ' ');
-        if (i < name.length) setTimeout(step, c === ' ' ? 150 : 70 + Math.random() * 70);
-        else ld.classList.add('typed');
-      }, 1800);
-    }
-    setTimeout(function () { ld.classList.add('gone'); }, 5200);
-    setTimeout(function () { ld.remove(); if (ac) ac.close().catch(function () {}); }, 5600);
-  })();
-
   /* ornaments: clone the corner template into every [data-corners] section */
   var POS = [['top:0;left:0', 'none'], ['top:0;right:0', 'scaleX(-1)'], ['bottom:0;left:0', 'scaleY(-1)'], ['bottom:0;right:0', 'scale(-1,-1)']];
   $$('[data-corners]').forEach(function (sec) {

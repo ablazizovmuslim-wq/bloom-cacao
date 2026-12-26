@@ -119,7 +119,7 @@
     choy: function () { say(T('tea'), { pose: 'point', btns: [[T('b_timer'), function () { shut(); M.teaTimer(); }]] }); }, toy: function () { say(T('toy'), { pose: 'wave' }); }
   }, cur = null, wait = 0;
   function start() {
-    if (!S.cat) { setTimeout(start, 400); return; }
+    if (!S.cat || (window.INTRO && INTRO.on)) { setTimeout(start, 400); return; }
     if (M.store('bc_gzoff')) { mini(); return; }
     build(); setPose('idle'); on = true; setTimeout(function () { el.classList.remove('out'); }, 60);
     setTimeout(function () { ['wave', 'point', 'think', 'cheer'].forEach(strip); }, 2500);

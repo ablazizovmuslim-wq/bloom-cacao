@@ -31,7 +31,7 @@ function start() {
   W.B3D = { rescan: scan, views };
   function ensure() {
     if (loading) return loading;
-    loading = import('./vendor/three-0.170.0.module.min.js').then(m => {
+    loading = import('./vendor/three-0.170.0.module.min.js').then(m => (W.INTRO ? W.INTRO.done : Promise.resolve()).then(() => m)).then(m => {      // no shader work while the welcome clip plays
       T = m;
       try { initLayer(); } catch (e) { console.warn('3D off', e); return; }
       D.documentElement.classList.add('b3d'); scan(); requestAnimationFrame(frame);
