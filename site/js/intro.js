@@ -17,7 +17,8 @@
     a: [['Assalomu', 'alaykum!'], ['Мы рады', 'вас видеть!'], ['So glad', 'you are here!']],
     b: [['Qatlam-qatlam', 'mehr'], ['Слой за слоем', 'нежность'], ['Layer by layer', 'with love']],
     c: [['Hammasi', 'siz uchun'], ['И всё это', 'для вас'], ['And all of it', 'for you']],
-    d: [[brand, 'Xush kelibsiz!'], [brand, 'Добро пожаловать!'], [brand, 'Welcome!']], e: [[brand, 'Yana xush kelibsiz!'], [brand, 'С возвращением!'], [brand, 'Welcome back!']],
+    // the welcome itself is always in Uzbek, in every language of the site (text and voice)
+    d: [[brand, 'Xush kelibsiz!'], [brand, 'Xush kelibsiz!'], [brand, 'Xush kelibsiz!']], e: [[brand, 'Yana xush kelibsiz!'], [brand, 'Yana xush kelibsiz!'], [brand, 'Yana xush kelibsiz!']],
     l: [['Malina', 'Pista', 'Shokolad'], ['Малина', 'Фисташка', 'Шоколад'], ['Raspberry', 'Pistachio', 'Chocolate']], skip: ['Oʻtkazish', 'Пропустить', 'Skip'], snd: ['Ovoz bilan koʻrish', 'Смотреть со звуком', 'Watch with sound']
   };
   I.on = I.ran = true; H.classList.add('introing');
@@ -37,7 +38,7 @@
     };
     function plan() { var now = I.time(), t = ac.currentTime + .03; cues.forEach(function (c) { var d = (c[0] - now) * SP; if (d >= -.02) me.F[c[1]](t + Math.max(0, d), c[2]); }); $('.isnd').hidden = true; }
     // Shirin's words for the clip: fetched with the pictures, decoded when the sound is switched on
-    me.words = function (l, ks) { if (off || get('localStorage', 'bc_voice') === 'off' || l === 'en') return; ks.forEach(function (k) { raw[k] = fetch('voice/s2/' + l + '/' + k + '.mp3').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }); }); };
+    me.words = function (l, ks) { if (off || get('localStorage', 'bc_voice') === 'off' ) return; ks.forEach(function (k) { var u = /w_[de]/.test(k) ? 'uz' : l; if (u === 'en') return; raw[k] = fetch('voice/s2/' + u + '/' + k + '.mp3').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }); }); };
     function ready() { var all = Promise.all(Object.keys(raw).map(function (k) { return raw[k].then(function (b) { return b && new Promise(function (ok) { ac.decodeAudioData(b.slice(0), function (x) { vo[k] = x; ok(); }, ok); }); }); })); return Promise.race([all, new Promise(function (ok) { setTimeout(ok, 500); })]); }
     function go() { if (me.live || !I.time || end) return; me.live = true; ready().then(function () { if (end) return; if (me.again) me.again(); if (I.time() < 5.5) I.heard = true; plan(); }); }
     me.start = function () { if (off || !AC || me.live) return; try { if (!ac) { ac = new AC(); bus = ac.createGain(); bus.gain.value = .8; pan = ac.createStereoPanner ? ac.createStereoPanner() : null; if (pan) { var l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = .28; lg.gain.value = .55; l.connect(lg); lg.connect(pan.pan); l.start(); bus.connect(pan); pan.connect(ac.destination); } else bus.connect(ac.destination); } } catch (e) { return; } if (ac.state === 'running') go(); else ac.resume().then(go).catch(function () {}); };

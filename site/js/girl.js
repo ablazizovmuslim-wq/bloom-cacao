@@ -5,7 +5,7 @@
   var M = window.MAVI, $ = M.$, S = M.state, esc = M.esc, lang = function () { return { uz: 0, ru: 1, en: 2 }[I18N.lang] || 0; };
   var X = {
     hi: ['Assalomu alaykum! Men Shirin, shokoladchi qizman. Birga boks yigʻamizmi?', 'Здравствуйте! Я Ширин, шоколатье. Соберём бокс вместе?', 'Hello! I am Shirin, the chocolatier. Shall we build a box together?'],
-    wel: ['Xush kelibsiz!', 'Добро пожаловать!', 'Welcome!'],
+    wel: ['Xush kelibsiz!', 'Xush kelibsiz!', 'Xush kelibsiz!'],
     back: ['Yana keldingiz, xursandman! Bugun nima qilamiz?', 'Вы снова здесь, как приятно! Что сделаем сегодня?', 'You are back, how nice! What shall we make today?'],
     b_box: ['Ha, yigʻamiz', 'Да, соберём', 'Yes, let’s'], b_gift: ['Sovgʻa tanlab bering', 'Подберите подарок', 'Pick a gift for me'], b_look: ['Oʻzim koʻraman', 'Сам посмотрю', 'Just looking'],
     menu: ['Qaysi taʼm yoqadi? Aytsangiz, bittasini tavsiya qilaman.', 'Какой вкус любите? Скажите, и я посоветую.', 'Which taste do you like? Tell me and I will suggest one.'], t_sweet: ['Shirin', 'Сладкий', 'Sweet'], t_bitter: ['Achchiq', 'Горький', 'Bitter'], t_sour: ['Mevali', 'С кислинкой', 'Fruity'],
